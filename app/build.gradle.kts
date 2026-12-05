@@ -11,7 +11,7 @@ android {
         applicationId = "com.controlpad.app"
         minSdk = 28
         targetSdk = 34
-        versionCode = 103
+        versionCode = 104
         versionName = "HF2026.11.17.21.39"
     }
 

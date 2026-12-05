@@ -22,6 +22,7 @@ object Changelog {
 
     val entries = listOf(
         Entry("HF2026.11.17.21.39", listOf(
+            "목록 화면 오른쪽 아래에 'made by cupompu' 로고",
             "핫픽스: 커뮤니티 카드에 레이아웃 미리보기 그림",
             "핫픽스: 커뮤니티에서 받기 — 받은 뒤 '바로 실행' · '편집', 못 받으면 이유를 보여 줌",
         ), build = "HF2026.11.17.21.39"),

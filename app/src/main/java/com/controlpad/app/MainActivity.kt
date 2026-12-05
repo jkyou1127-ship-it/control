@@ -121,6 +121,19 @@ class MainActivity : BaseActivity() {
         root.addView(search)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        // 오른쪽 아래 'made by cupompu' 로고. 밝은 테마에서는 연한 글씨가 보이게 어두운 알약을 깐다.
+        root.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.made_by_cupompu)
+            adjustViewBounds = true
+            contentDescription = "made by cupompu"
+            alpha = 0.9f
+            if (Themes.current.light) {
+                background = Ui.rounded(this@MainActivity, 0xFF1E2128.toInt(), 14)
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+            }
+        }, LinearLayout.LayoutParams(-2, dp(if (Themes.current.light) 30 else 22)).apply {
+            gravity = Gravity.END; topMargin = dp(6)
+        })
         setContentView(root)
 
         // 처음 실행하면 바로 써 볼 수 있게 예시를 넣어 둔다.
