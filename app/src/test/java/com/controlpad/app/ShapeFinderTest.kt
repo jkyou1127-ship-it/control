@@ -191,4 +191,22 @@ class ShapeFinderTest {
         repeat(3) { Extra.pressed(sdvx.buttons.first { it.label == "BT-A" }) }
         assertTrue(Extra.created(Templates.TAIKO, "오스"))
     }
+
+    @Test
+    fun boardPacket() {
+        val d = penPacket(ByteArray(12).also { it[0] = 'C'.code.toByte(); it[1] = 'T'.code.toByte(); it[2] = 1 }, 1f, 0.5f, true, true)
+        assertEquals(listOf(0xFF, 0xFF, 0x80, 0x00, 3), (7..11).map { d[it].toInt() and 0xFF })
+        assertEquals(1, penPacket(ByteArray(12), 0f, 0f, true, false)[11].toInt())
+        assertEquals(0, penPacket(ByteArray(12), 0f, 0f, false, false)[11].toInt())
+    }
+
+    @Test
+    fun boardBtReport() {
+        assertEquals(listOf(0x11, 0xFF, 0x7F, 0x00, 0x00, 0xFF), btPenReport(1f, 0f, true, true).map { it.toInt() and 0xFF })
+        assertEquals(0x10, btPenReport(0f, 0f, true, false)[0].toInt())
+        assertEquals(0, btPenReport(0f, 0f, false, false)[0].toInt())
+        val d = BtHid.DESCRIPTOR.map { it.toInt() and 0xFF }
+        assertEquals(d.count { it == 0xA1 }, d.count { it == 0xC0 })      // 컬렉션 짝
+        assertTrue(d.windowed(2).any { it == listOf(0x85, BtHid.PEN_ID) })
+    }
 }

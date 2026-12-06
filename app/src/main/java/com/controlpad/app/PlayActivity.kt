@@ -109,6 +109,10 @@ class PlayActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val layout = LayoutStore.load(this, intent.getStringExtra("id") ?: "") ?: run { finish(); return }
+        if (layout.buttons.any { it.isPad && it.mode == PadButton.PAD_TABLET }) {
+            startActivity(android.content.Intent(this, BoardActivity::class.java))
+            finish(); return
+        }
         if (!Mobile.screenOff) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (Mobile.secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (Mobile.maxBright) window.attributes = window.attributes.apply { screenBrightness = 1f }
@@ -343,6 +347,10 @@ class PlayView(ctx: Context, private val layout: PadLayout) : View(ctx) {
     private val labKpsColor = Labs.isOn("kps-color")
     private val labGrid = Labs.isOn("play-grid")
     private val labLayoutName = Labs.isOn("status-layout-name")
+    private val labDate = Labs.isOn("status-date")
+    private val hasBoard = layout.buttons.any { it.isPad && it.mode == PadButton.PAD_TABLET }
+    private val tipOn = BooleanArray(layout.buttons.size)
+    private var tips = 0
     private val labVignette = Labs.isOn("play-vignette")
     private val labRipple = Labs.isOn("tap-ripple")
     private val labDisconnectBorder = Labs.isOn("disconnect-border")
@@ -808,6 +816,14 @@ class PlayView(ctx: Context, private val layout: PadLayout) : View(ctx) {
             return
         }
         notePress(b)
+        if (hasBoard && b.type == PadButton.TYPE_BUTTON && b.keys.size == 1 && (b.keys[0] == 0x1D || b.keys[0] == 0x1B) && Link.penReady) {
+            if (haptic) performHapticFeedback(hapticKind)
+            tipOn[i] = true
+            if (tips++ > 0) Link.setPenTip(false)
+            Link.setPenTip(true)
+            invalidate()
+            return
+        }
         // 한/영을 누르면 글자 키의 표시도 함께 바꾼다(키를 R Alt 로 바꿔 둔 한/영 버튼 포함).
         if (Keys.HANGUL in b.keys || b.label == "한/영") hangul = !hangul
         when (b.mode) {
@@ -840,6 +856,7 @@ class PlayView(ctx: Context, private val layout: PadLayout) : View(ctx) {
         val b = buttons[i]
         if (b.isDisplay) { if (n == 0) timerTap(i); return }
         if (b.isPad) {
+            if (n == 0 && b.mode == PadButton.PAD_TABLET) Link.tabletUp()
             // 거의 움직이지 않고 짧게 뗐으면 탭: 한 손가락은 좌클릭, 두 손가락은 우클릭
             if (n == 0 && b.mode == PadButton.PAD_TAP && padTravel[i] < TAP_SLOP_DP * density * padFingers[i] &&
                 SystemClock.uptimeMillis() - padStart[i] < TAP_TIMEOUT_MS
@@ -851,6 +868,12 @@ class PlayView(ctx: Context, private val layout: PadLayout) : View(ctx) {
             return
         }
         if (n != 0) return
+        if (tipOn[i]) {
+            tipOn[i] = false
+            if (--tips <= 0) { tips = 0; Link.setPenTip(false) }
+            invalidate()
+            return
+        }
         if (b.type == PadButton.TYPE_BUTTON) {
             if (labReleaseHaptic && haptic) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             if (labReleaseSound) ClickSound.play()
@@ -879,6 +902,7 @@ class PlayView(ctx: Context, private val layout: PadLayout) : View(ctx) {
         stickMask.fill(0); stickX.fill(0f); stickY.fill(0f)
         macroOn.fill(false); turboOn.fill(false); busyKeys.fill(null)
         holds.fill(0); toggled.fill(false); flash.fill(false)
+        if (hasBoard) { if (tips > 0) Link.setPenTip(false); tips = 0; tipOn.fill(false); Link.tabletUp() }
         taps.removeCallbacksAndMessages(null)
         state.clear(); send()
         invalidate()
@@ -1112,6 +1136,7 @@ class PlayView(ctx: Context, private val layout: PadLayout) : View(ctx) {
         if (labAutoHide && connected && !autoHidden) postInvalidateDelayed(5100 - (SystemClock.uptimeMillis() - startedAt))
         if (!labHideStatus && !autoHidden) parts += (if (connected) "● " else "○ ") + status
         if (labLayoutName && layout.name.isNotEmpty()) parts += layout.name
+        if (labDate) parts += java.text.SimpleDateFormat("M/d (E)", java.util.Locale.KOREAN).format(java.util.Date())
         if (labFps) {
             val t = SystemClock.uptimeMillis()
             frameTimes.addLast(t)

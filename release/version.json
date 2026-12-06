@@ -1,6 +1,6 @@
 {
-  "versionCode": 109,
-  "versionName": "TTK",
-  "build": "TTK",
-  "notes": "TTK: 타타콘(태고 북) — 동 · 카 네 영역, 기본 키 D F J K."
+  "versionCode": 112,
+  "versionName": "TTK+",
+  "build": "TTK+",
+  "notes": "TTK+: 블루투스 장치 정보 갱신(연결이 안 되면 다시 페어링)."
 }

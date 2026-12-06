@@ -157,6 +157,15 @@ class MainActivity : BaseActivity() {
             Link.prefs.edit().putString("seenVersion", now).apply()
             if (seen != null) showChangelog(this, latestOnly = true)
         }
+        // 블루투스 장치 정보가 바뀌었으면(한 번) 다시 페어링하라고 알려 준다.
+        if (Link.prefs.getInt("hidDesc", 1) < 2) {
+            Link.prefs.edit().putInt("hidDesc", 2).apply()
+            if (Link.mode == Link.MODE_BT && Link.prefs.getString("btAddr", null) != null)
+                android.app.AlertDialog.Builder(this).setTitle("블루투스 다시 연결")
+                    .setMessage("블루투스 장치 정보가 바뀌었습니다. PC에 연결이 안 되거나 입력이 들어가지 않으면 " +
+                        "PC와 태블릿 양쪽에서 ControlPad 페어링을 지우고 다시 연결하세요(한 번만 하면 됩니다).")
+                    .setPositiveButton("확인", null).show()
+        }
         refresh()
         ui.post(tick)
     }
@@ -340,7 +349,7 @@ class MainActivity : BaseActivity() {
                         else Templates.create(which, name)
                     LayoutStore.save(this, l)
                     if (unlocked) toast("🎯 오스 타블릿이 열렸습니다")
-                    open(EditorActivity::class.java, l.id)
+                    open(if (unlocked) PlayActivity::class.java else EditorActivity::class.java, l.id)
                 }
             }.show()
     }
