@@ -11,7 +11,7 @@ android {
         applicationId = "com.controlpad.app"
         minSdk = 28
         targetSdk = 34
-        versionCode = 112
+        versionCode = 113
         versionName = "TTK+"
     }
 

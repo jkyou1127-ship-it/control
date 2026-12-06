@@ -1,6 +1,6 @@
 {
-  "versionCode": 112,
+  "versionCode": 113,
   "versionName": "TTK+",
   "build": "TTK+",
-  "notes": "TTK+: 블루투스 장치 정보 갱신(연결이 안 되면 다시 페어링)."
+  "notes": "TTK+: 실험실 '상태 줄에 날짜' 추가."
 }
