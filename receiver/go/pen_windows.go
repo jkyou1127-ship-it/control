@@ -71,9 +71,8 @@ type pointerTypeInfo struct {
 	_   [24]byte
 }
 
-// useInk 가 켜져 있으면(-ink) 합성 펜 장치(Windows Ink)로 넣는다. 만들 수 없으면(Windows 10 1809 이전 등) 절대 좌표 마우스로 넣는다.
-// 기본은 절대 좌표 마우스다: osu!lazer 는 Windows Ink 펜이 판 위에 있으면 키(Z/X)를 받지 않는 일이 있어서,
-// OpenTabletDriver 의 절대 좌표 모드처럼 마우스 위치를 바로 정해 주는 쪽이 더 잘 맞는다.
+// 합성 펜 장치(Windows Ink)를 하나 만들어 두고 쓴다. 만들 수 없거나(Windows 10 1809 이전 등) -mouse 로 실행하면
+// 절대 좌표 마우스로 넣는다. osu!lazer 는 펜이 판 위에 있는 동안 Z/X 키를 받지 않으므로, 앱은 클릭을 펜 끝으로 보낸다.
 var winPen struct {
 	sync.Mutex
 	dev    uintptr

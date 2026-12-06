@@ -405,8 +405,9 @@ func main() {
 	noUpdate := flag.Bool("no-update", false, "시작할 때 새 버전을 확인하지 않음")
 	noAdmin := flag.Bool("no-admin", false, "관리자 권한을 요청하지 않음")
 	full := flag.Bool("fullscreen", false, "전체 화면으로 시작")
-	flag.BoolVar(&useInk, "ink", false, "osu! 타블릿 위치를 Windows Ink 펜으로 넣음(기본은 절대 좌표 마우스)")
+	mouseOnly := flag.Bool("mouse", false, "osu! 타블릿 위치를 펜 대신 절대 좌표 마우스로 넣음")
 	flag.Parse()
+	useInk = !*mouseOnly
 	setupConsole()
 	// 관리자 권한으로 실행된 게임에는 일반 프로그램이 입력을 넣을 수 없다(Windows 의 보안 규칙).
 	// 그래서 처음부터 관리자 권한으로 다시 실행한다. 사용자가 거절하면 그대로 계속한다(창에 안내가 뜬다).
