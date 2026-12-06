@@ -154,10 +154,6 @@ object Link {
     private var tabletRemX = 0f
     private var tabletRemY = 0f
 
-    /**
-     * 오스 타블릿: 판 위 자리(0~1)가 움직인 만큼 커서를 옮긴다(판 전체 = 1920×1080 화면 기준).
-     * 수신 프로그램은 그대로 두므로 절대 위치 대신, 블루투스 · Wi-Fi 모두 마우스 이동으로 보낸다. start 면 새로 댄 것.
-     */
     fun sendTablet(nx: Float, ny: Float, start: Boolean) {
         val px = tabletX; val py = tabletY
         tabletX = nx; tabletY = ny

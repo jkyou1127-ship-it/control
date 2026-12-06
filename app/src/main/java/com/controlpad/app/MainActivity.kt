@@ -334,10 +334,9 @@ class MainActivity : BaseActivity() {
             .setItems(Templates.names.toTypedArray()) { _, which ->
                 val default = if (which == 0) "내 레이아웃" else Templates.names[which]
                 askName("레이아웃 이름", default) { name ->
-                    // 숨은 명령의 마지막 단계면 오스 타블릿이 열리고, 이 레이아웃은 오스 타블릿이 된다
-                    val unlocked = Secret.created(which, name)
+                    val unlocked = Extra.created(which, name)
                     val dm = resources.displayMetrics
-                    val l = if (unlocked) Tablet.layout(name, maxOf(dm.widthPixels, dm.heightPixels).toFloat() / minOf(dm.widthPixels, dm.heightPixels))
+                    val l = if (unlocked) Board.layout(name, maxOf(dm.widthPixels, dm.heightPixels).toFloat() / minOf(dm.widthPixels, dm.heightPixels))
                         else Templates.create(which, name)
                     LayoutStore.save(this, l)
                     if (unlocked) toast("🎯 오스 타블릿이 열렸습니다")

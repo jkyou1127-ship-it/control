@@ -135,7 +135,7 @@ class PadButton(
         const val KNOB_UNTIL_RELEASE = 1 // 키 방식 노브: 돌리기 시작하면 손을 뗄 때까지 계속 누른다
         const val PAD_TAP = 0
         const val PAD_NO_TAP = 1
-        const val PAD_TABLET = 2     // 오스 타블릿: 판 위에서 움직인 만큼 커서를 옮긴다(판 = 1920×1080 화면)
+        const val PAD_TABLET = 2
         const val OUT_MOUSE_X = 0  // 마우스 좌우 이동 (아날로그)
         const val OUT_MOUSE_Y = 1  // 마우스 상하 이동 (아날로그)
         const val OUT_KEYS = 2     // 돌리는 동안 키를 누름
@@ -335,7 +335,7 @@ object Keyboard {
 }
 
 object Templates {
-    const val TAIKO = 15         // '타타콘' 프리셋 번호(숨은 명령에 쓴다)
+    const val TAIKO = 15
     val names = listOf(
         "빈 레이아웃", "리듬게임 4키 (D F J K)", "리듬게임 7키 (S D F Space J K L)", "작업용 단축키",
         "사운드 볼텍스 · KSM (노브 2개)", "트랙패드 + 마우스 버튼", "숫자 키패드", "영문 키보드", "한글 키보드",
@@ -935,12 +935,7 @@ object Taiko {
     }
 }
 
-/**
- * 숨은 기능: 오스 타블릿. 판 위에서 손가락 · 펜이 움직인 만큼 커서가 따라간다(판 전체 = 1920×1080 화면).
- * 숨은 명령으로만 열린다(Secret).
- */
-object Tablet {
-    /** osu! 화면(16:9)과 같은 비율의 판 + 오른쪽 Z · X. aspect 는 실행 화면 가로/세로. */
+object Board {
     fun layout(name: String, aspect: Float = 16f / 10f): PadLayout {
         val l = PadLayout(name = name)
         val p = PadButton.PALETTE
@@ -953,49 +948,45 @@ object Tablet {
     }
 }
 
-/**
- * 숨은 명령: 사운드 볼텍스 레이아웃을 두 번 실행하고, 두 번째에 BT-A 를 3번 · BT-B 를 10번 누르고 나간 뒤,
- * 타타콘 프리셋으로 새 레이아웃을 만들며 이름을 '오스'로 정하면 오스 타블릿이 열린다(업데이트 내역에는 나오지 않는다).
- */
-object Secret {
+object Extra {
     private val prefs get() = Link.prefs
     var unlocked: Boolean
         get() = prefs.getBoolean("tabletUnlocked", false)
         set(v) = prefs.edit().putBoolean("tabletUnlocked", v).apply()
     private var armed: Boolean
-        get() = prefs.getBoolean("secretArmed", false)
-        set(v) = prefs.edit().putBoolean("secretArmed", v).apply()
+        get() = prefs.getBoolean("x7", false)
+        set(v) = prefs.edit().putBoolean("x7", v).apply()
     private var opens = 0
-    private var btA = 0
-    private var btB = 0
+    private var a = 0
+    private var b = 0
+    internal const val H1 = "e781c9c378d241c4c6958b14b76f9902f81e235e61a9268f17ca0645bc601221"
+    internal const val H2 = "c6c6225dcd792274519a57151a30a6c3c863901598abf9efbef14c95dcb0a717"
+
+    internal fun h(s: String) = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(("cp:" + s).toByteArray()).joinToString("") { "%02x".format(it) }
 
     fun isSdvx(l: PadLayout) = l.buttons.any { it.label == "BT-A" } && l.buttons.any { it.label == "BT-B" }
 
-    /** 실행 화면을 열 때. */
     fun opened(l: PadLayout) {
-        btA = 0; btB = 0
+        a = 0; b = 0
         opens = if (isSdvx(l)) opens + 1 else 0
     }
 
-    /** 실행 중 버튼을 누를 때. */
-    fun pressed(b: PadButton) {
-        if (b.label == "BT-A") btA++ else if (b.label == "BT-B") btB++
+    fun pressed(x: PadButton) {
+        if (x.label == "BT-A") a++ else if (x.label == "BT-B") b++
     }
 
-    /** 실행 화면을 나갈 때. */
     fun closed(l: PadLayout) {
-        if (isSdvx(l) && opens >= 2 && btA == 3 && btB == 10) armed = true
+        if (isSdvx(l) && opens >= 2 && h("$a/$b") == H1) armed = true
     }
 
-    /** 새 레이아웃을 만들 때: 열리면 참. */
     fun created(templateIndex: Int, name: String): Boolean {
-        if (!armed || templateIndex != Templates.TAIKO || name.trim() != "오스") return false
+        if (!armed || templateIndex != Templates.TAIKO || h(name.trim()) != H2) return false
         armed = false; unlocked = true
         return true
     }
 
-    /** 시험용: 상태를 처음으로. */
-    fun reset() { opens = 0; btA = 0; btB = 0 }
+    fun reset() { opens = 0; a = 0; b = 0 }
 }
 
 object Shapes {

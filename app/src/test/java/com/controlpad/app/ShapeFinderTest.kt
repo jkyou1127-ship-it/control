@@ -2,6 +2,7 @@ package com.controlpad.app
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -136,16 +137,18 @@ class ShapeFinderTest {
     }
 
     @Test
-    fun hiddenTabletPieces() {
-        val l = Tablet.layout("오스", 16f / 10f)
+    fun boardPieces() {
+        val l = Board.layout("오스", 16f / 10f)
         val pad = l.buttons.first()
         assertTrue(pad.isPad && pad.mode == PadButton.PAD_TABLET)
         assertEquals(16f / 9f, pad.w * 1.6f / pad.h, 1e-3f)                    // 화면에서 16:9
         assertEquals(listOf(0x1D, 0x1B), l.buttons.drop(1).map { it.keys.single() })   // Z X
         assertEquals(PadButton.PAD_TABLET, PadButton.fromJson(JSONObject(pad.toJson().toString())).mode)
-        // 숨은 명령에 쓰는 프리셋 번호가 타타콘인지
         assertTrue(Templates.names[Templates.TAIKO].startsWith("타타콘"))
-        assertTrue(Secret.isSdvx(Templates.create(4, "sdvx")))
-        assertFalse(Secret.isSdvx(Templates.create(1, "4k")))
+        assertTrue(Extra.isSdvx(Templates.create(4, "sdvx")))
+        assertFalse(Extra.isSdvx(Templates.create(1, "4k")))
+        assertEquals(Extra.H1, Extra.h("3/10"))
+        assertEquals(Extra.H2, Extra.h("오스"))
+        assertNotEquals(Extra.H1, Extra.h("3/9"))
     }
 }

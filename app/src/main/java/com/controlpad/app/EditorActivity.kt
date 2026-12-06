@@ -88,10 +88,9 @@ class EditorActivity : BaseActivity() {
             pad.buttons += k; view.selected = k; view.invalidate()
             editButton(k, isNew = true)
         }
-        // 숨은 명령으로 열린 오스 타블릿
-        if (Secret.unlocked) add("🎯 오스 타블릿 판") {
+        if (Extra.unlocked) add("🎯 오스 타블릿 판") {
             val aspect = view.width.coerceAtLeast(1).toFloat() / view.height.coerceAtLeast(1)
-            val pad0 = Tablet.layout("", aspect).buttons.first()
+            val pad0 = Board.layout("", aspect).buttons.first()
             pad.buttons += pad0; view.selected = pad0; view.invalidate()
         }
         add("타타콘 (태고 북: 카 D · 동 F · 동 J · 카 K)") {
@@ -637,7 +636,7 @@ class EditorActivity : BaseActivity() {
             .setPositiveButton("확인") { _, _ ->
                 checkpoint()
                 b.sens = (sens.progress + 1).toFloat()
-                if (!tablet) b.mode = if (tap.isChecked) PadButton.PAD_TAP else PadButton.PAD_NO_TAP     // 타블릿은 그대로
+                if (!tablet) b.mode = if (tap.isChecked) PadButton.PAD_TAP else PadButton.PAD_NO_TAP
                 b.label = label.text.toString().trim()
                 b.group = group.selectedItemPosition
                 view.invalidate()
