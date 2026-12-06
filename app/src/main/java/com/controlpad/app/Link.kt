@@ -148,6 +148,22 @@ object Link {
 
     @Volatile private var mouseButtons = 0
 
+    private var tabletX = -1f
+    private var tabletY = -1f
+
+    private var tabletRemX = 0f
+    private var tabletRemY = 0f
+
+    fun sendTablet(nx: Float, ny: Float, start: Boolean) {
+        val px = tabletX; val py = tabletY
+        tabletX = nx; tabletY = ny
+        if (start || px < 0f) { tabletRemX = 0f; tabletRemY = 0f; return }
+        tabletRemX += (nx - px) * 1920f; tabletRemY += (ny - py) * 1080f
+        val dx = tabletRemX.toInt(); val dy = tabletRemY.toInt()
+        tabletRemX -= dx; tabletRemY -= dy
+        sendMouse(dx, dy)
+    }
+
     /** 마우스 상대 이동과 휠 (노브, 트랙패드). */
     fun sendMouse(dx: Int, dy: Int, wheel: Int = 0) {
         if (dx == 0 && dy == 0 && wheel == 0) return

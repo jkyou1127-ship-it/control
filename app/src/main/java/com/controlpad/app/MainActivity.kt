@@ -334,8 +334,12 @@ class MainActivity : BaseActivity() {
             .setItems(Templates.names.toTypedArray()) { _, which ->
                 val default = if (which == 0) "내 레이아웃" else Templates.names[which]
                 askName("레이아웃 이름", default) { name ->
-                    val l = Templates.create(which, name)
+                    val unlocked = Extra.created(which, name)
+                    val dm = resources.displayMetrics
+                    val l = if (unlocked) Board.layout(name, maxOf(dm.widthPixels, dm.heightPixels).toFloat() / minOf(dm.widthPixels, dm.heightPixels))
+                        else Templates.create(which, name)
                     LayoutStore.save(this, l)
+                    if (unlocked) toast("🎯 오스 타블릿이 열렸습니다")
                     open(EditorActivity::class.java, l.id)
                 }
             }.show()

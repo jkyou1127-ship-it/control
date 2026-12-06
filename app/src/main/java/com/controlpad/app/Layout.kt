@@ -135,6 +135,7 @@ class PadButton(
         const val KNOB_UNTIL_RELEASE = 1 // 키 방식 노브: 돌리기 시작하면 손을 뗄 때까지 계속 누른다
         const val PAD_TAP = 0
         const val PAD_NO_TAP = 1
+        const val PAD_TABLET = 2
         const val OUT_MOUSE_X = 0  // 마우스 좌우 이동 (아날로그)
         const val OUT_MOUSE_Y = 1  // 마우스 상하 이동 (아날로그)
         const val OUT_KEYS = 2     // 돌리는 동안 키를 누름
@@ -334,6 +335,7 @@ object Keyboard {
 }
 
 object Templates {
+    const val TAIKO = 15
     val names = listOf(
         "빈 레이아웃", "리듬게임 4키 (D F J K)", "리듬게임 7키 (S D F Space J K L)", "작업용 단축키",
         "사운드 볼텍스 · KSM (노브 2개)", "트랙패드 + 마우스 버튼", "숫자 키패드", "영문 키보드", "한글 키보드",
@@ -931,6 +933,72 @@ object Taiko {
                 color = if (isDon(zone)) 0xFFE53935.toInt() else 0xFF1E88E5.toInt())
         }
     }
+}
+
+object Board {
+    fun layout(name: String, aspect: Float = 16f / 10f): PadLayout {
+        val l = PadLayout(name = name)
+        val p = PadButton.PALETTE
+        val w = 0.66f
+        val h = (w * aspect / (16f / 9f)).coerceAtMost(0.94f)
+        l.buttons += PadButton(0.02f, (1f - h) / 2, w, h, "타블릿", type = PadButton.TYPE_TRACKPAD, mode = PadButton.PAD_TABLET, color = p[7])
+        l.buttons += PadButton(0.71f, 0.03f, 0.13f, 0.94f, "Z", mutableListOf(0x1D), color = p[3])
+        l.buttons += PadButton(0.855f, 0.03f, 0.13f, 0.94f, "X", mutableListOf(0x1B), color = p[0])
+        return l
+    }
+}
+
+object Extra {
+    interface Store { fun get(k: String): Int; fun set(k: String, v: Int) }
+    var store: Store = object : Store {
+        override fun get(k: String) = Link.prefs.getInt(k, 0)
+        override fun set(k: String, v: Int) { Link.prefs.edit().putInt(k, v).apply() }
+    }
+    var unlocked: Boolean
+        get() = runCatching { Link.prefs.getBoolean("tabletUnlocked", false) }.getOrDefault(false) || store.get("x8") == 1
+        set(v) = store.set("x8", if (v) 1 else 0)
+    private var armed: Boolean
+        get() = store.get("x7") == 1
+        set(v) { if (armed != v) store.set("x7", if (v) 1 else 0) }
+    private var opens: Int
+        get() = store.get("x6")
+        set(v) { if (opens != v) store.set("x6", v) }
+    private var on = false
+    private var a = 0
+    private var b = 0
+    internal const val H1 = "e781c9c378d241c4c6958b14b76f9902f81e235e61a9268f17ca0645bc601221"
+    internal const val H2 = "c6c6225dcd792274519a57151a30a6c3c863901598abf9efbef14c95dcb0a717"
+
+    internal fun h(s: String) = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(("cp:" + s).toByteArray()).joinToString("") { "%02x".format(it) }
+
+    fun isSdvx(l: PadLayout) = l.buttons.any { it.label.trim().equals("BT-A", true) } &&
+        l.buttons.any { it.label.trim().equals("BT-B", true) }
+
+    fun opened(l: PadLayout) {
+        a = 0; b = 0
+        on = isSdvx(l)
+        opens = if (on) opens + 1 else 0
+    }
+
+    fun pressed(x: PadButton) {
+        if (!on) return
+        val t = x.label.trim().uppercase()
+        if (t == "BT-A") a++ else if (t == "BT-B") b++ else return
+        if (opens >= 2) armed = h("$a/$b") == H1
+    }
+
+    fun closed(l: PadLayout) {
+        if (on && opens >= 2 && h("$a/$b") == H1) armed = true
+    }
+
+    fun created(templateIndex: Int, name: String): Boolean {
+        if (!armed || templateIndex != Templates.TAIKO || h(name.trim()) != H2) return false
+        armed = false; opens = 0; unlocked = true
+        return true
+    }
+
+    fun reset() { opens = 0; armed = false; on = false; a = 0; b = 0 }
 }
 
 object Shapes {
