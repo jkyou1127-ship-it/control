@@ -54,6 +54,7 @@ object BoardCfg {
     var pcWidth: Int get() = int("pcWidth", 1920, 320, 16384); set(v) = put("pcWidth", v)
     var pcHeight: Int get() = int("pcHeight", 1080, 240, 16384); set(v) = put("pcHeight", v)
     var resync: Boolean get() = bool("resync", true); set(v) = put("resync", v)
+    var pcInput: Int get() = int("pcInput", 0, 0, 1); set(v) = put("pcInput", v)
     var customLayout: Boolean get() = bool("customLayout", false); set(v) = put("customLayout", v)
     var layoutJson: String
         get() = prefs.getString("b_layoutJson", "") ?: ""
@@ -67,10 +68,12 @@ object BoardLink {
     private var sentX = 0
     private var sentY = 0
 
-    val penClicks: Boolean get() = Link.penReady
+    val penClicks: Boolean get() { Link.penMouse = BoardCfg.pcInput == 1; return Link.penReady && !Link.penMouseActive }
     val connected: Boolean get() = Link.connected
 
     fun status(): String = Link.status() + when {
+        Link.mode == Link.MODE_UDP && Link.penReady && BoardCfg.pcInput == 1 && Link.udp?.mouseFlagCapable != true -> " · 펜 (마우스 방식은 수신 프로그램 13 필요)"
+        Link.mode == Link.MODE_UDP && Link.penReady && BoardCfg.pcInput == 1 -> " · 마우스 위치 + 키"
         Link.penReady -> " · 펜"
         Link.mode == Link.MODE_UDP && Link.connected -> " · 수신 프로그램 업데이트 필요(마우스 방식)"
         else -> ""
@@ -89,6 +92,7 @@ object BoardLink {
     fun penUp() = Link.tabletUp()
 
     fun move(nx: Float, ny: Float) {
+        Link.penMouse = BoardCfg.pcInput == 1
         if (Link.penReady) { Link.sendTablet(nx, ny, false); return }
         val tx = Math.round(nx.coerceIn(0f, 1f) * (BoardCfg.pcWidth - 1))
         val ty = Math.round(ny.coerceIn(0f, 1f) * (BoardCfg.pcHeight - 1))
@@ -102,7 +106,7 @@ object BoardLink {
 
     fun setPressed(given: Collection<Int>) {
         val codes = given.map { cp(it) }
-        if (Link.penReady) {
+        if (Link.penReady && !Link.penMouseActive) {
             Link.setPenTip(Keys.MOUSE_LEFT in codes)
             state.clear(); state.press(codes.filter { !Keys.isMouse(it) })
             Link.send(state.report())
@@ -298,6 +302,10 @@ class BoardSettingsActivity : Activity() {
         }
         add(custom)
         toggle("손가락을 댈 때마다 커서 위치 다시 맞추기 (권장)", BoardCfg.resync) { BoardCfg.resync = it }
+        note("Wi-Fi로 PC에 넣는 방식 (수신 프로그램 13 이상)")
+        chips(listOf("펜 (Windows Ink)", "마우스 위치 + Z/X 키"), BoardCfg.pcInput) { BoardCfg.pcInput = it }
+        note("펜: PC에 진짜 펜으로 넣고 클릭은 펜 끝 누르기입니다. osu!lazer 버전에 따라 펜 클릭이 안 먹을 수 있습니다(lazer 쪽 버그). " +
+            "그럴 때는 '마우스 위치 + Z/X 키'를 고르세요. 커서는 똑같이 손가락 위치로 가고, 클릭은 K1/K2 키로 들어갑니다.")
 
         section("타블릿 영역")
         note("가운데 판에서 PC 화면 전체에 대응하는 부분입니다. 작게 하면 손을 조금만 움직여도 커서가 멀리 갑니다.")

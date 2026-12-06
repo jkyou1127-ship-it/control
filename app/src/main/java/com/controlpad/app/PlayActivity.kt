@@ -347,7 +347,6 @@ class PlayView(ctx: Context, private val layout: PadLayout) : View(ctx) {
     private val labKpsColor = Labs.isOn("kps-color")
     private val labGrid = Labs.isOn("play-grid")
     private val labLayoutName = Labs.isOn("status-layout-name")
-    private val labDate = Labs.isOn("status-date")
     private val hasBoard = layout.buttons.any { it.isPad && it.mode == PadButton.PAD_TABLET }
     private val tipOn = BooleanArray(layout.buttons.size)
     private var tips = 0
@@ -1136,7 +1135,6 @@ class PlayView(ctx: Context, private val layout: PadLayout) : View(ctx) {
         if (labAutoHide && connected && !autoHidden) postInvalidateDelayed(5100 - (SystemClock.uptimeMillis() - startedAt))
         if (!labHideStatus && !autoHidden) parts += (if (connected) "● " else "○ ") + status
         if (labLayoutName && layout.name.isNotEmpty()) parts += layout.name
-        if (labDate) parts += java.text.SimpleDateFormat("M/d (E)", java.util.Locale.KOREAN).format(java.util.Date())
         if (labFps) {
             val t = SystemClock.uptimeMillis()
             frameTimes.addLast(t)

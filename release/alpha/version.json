@@ -1,6 +1,6 @@
 {
-  "versionCode": 113,
-  "versionName": "TTK+",
-  "build": "TTK+",
-  "notes": "TTK+: 실험실 '상태 줄에 날짜' 추가."
+  "versionCode": 114,
+  "versionName": "TTK++",
+  "build": "TTK++",
+  "notes": "TTK++: 실험실 '상태 줄에 날짜' 삭제."
 }

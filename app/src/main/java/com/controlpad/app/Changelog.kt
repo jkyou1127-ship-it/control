@@ -21,6 +21,9 @@ object Changelog {
     }
 
     val entries = listOf(
+        Entry("TTK++", listOf(
+            "실험실: '상태 줄에 날짜' 삭제",
+        ), build = "TTK++"),
         Entry("TTK+", listOf(
             "실험실: '상태 줄에 실행 시간' 추가 — 실행 화면을 연 뒤 지난 시간(분:초)",
             "실험실: '상태 줄에 실행 시간' 삭제",

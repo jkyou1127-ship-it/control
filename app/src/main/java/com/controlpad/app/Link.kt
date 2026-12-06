@@ -162,13 +162,17 @@ object Link {
     val penReady: Boolean get() = if (mode == MODE_BT) bt?.host != null
         else udp?.let { it.alive && it.penCapable } == true
 
+    @Volatile var penMouse = false
+
+    val penMouseActive: Boolean get() = penMouse && mode == MODE_UDP && udp?.mouseFlagCapable == true
+
     @Volatile private var penPending = false
     private var penSentAt = 0L
 
     private fun penNow() {
         penSentAt = SystemClock.uptimeMillis()
         if (mode == MODE_BT) runCatching { bt?.sendPen(penX, penY, penIn, penTip) }
-        else runCatching { udp?.sendPen(penX, penY, penIn, penTip) }
+        else runCatching { udp?.sendPen(penX, penY, penIn, penTip, penMouse) }
     }
 
     private val penFlush = Runnable { penPending = false; penNow() }
@@ -522,6 +526,8 @@ class UdpLink(val host: String, val port: Int) {
         private set
     @Volatile var penCapable = false
         private set
+    @Volatile var mouseFlagCapable = false
+        private set
     private val sentAt = java.util.concurrent.atomic.AtomicLongArray(64)   // 순번 % 64 → 보낸 시각(ns)
     @Volatile private var closed = false
 
@@ -538,6 +544,7 @@ class UdpLink(val host: String, val port: Int) {
                         lastAck = SystemClock.elapsedRealtime()
                         pcPaused = p.length >= 7 && buf[6].toInt() and 1 != 0
                         penCapable = p.length >= 7 && buf[6].toInt() and 2 != 0
+                        mouseFlagCapable = p.length >= 7 && buf[6].toInt() and 4 != 0
                         if (p.length >= 6) {
                             val seq = (buf[2].toInt() and 0xFF shl 24) or (buf[3].toInt() and 0xFF shl 16) or
                                 (buf[4].toInt() and 0xFF shl 8) or (buf[5].toInt() and 0xFF)
@@ -574,10 +581,12 @@ class UdpLink(val host: String, val port: Int) {
         socket.send(DatagramPacket(data, data.size, a, port))
     }
 
-    fun sendPen(nx: Float, ny: Float, inRange: Boolean, tip: Boolean) {
+    fun sendPen(nx: Float, ny: Float, inRange: Boolean, tip: Boolean, mouse: Boolean = false) {
         if (closed) return
         val a = addr ?: InetAddress.getByName(host).also { addr = it }
-        socket.send(DatagramPacket(penPacket(header('T', 5), nx, ny, inRange, tip), 12, a, port))
+        val d = penPacket(header('T', 5), nx, ny, inRange, tip)
+        if (mouse) d[11] = (d[11].toInt() or 8).toByte()
+        socket.send(DatagramPacket(d, 12, a, port))
     }
 
     private fun header(kind: Char, payload: Int): ByteArray {
