@@ -215,6 +215,7 @@ PC에 아무것도 설치하지 않습니다. 태블릿이 블루투스 키보�
 - 실행할 때마다 새 버전을 확인해 스스로 업데이트합니다(`-no-update`를 붙여 실행하면 확인하지 않음).
 
 수신 프로그램 10부터는 [osu! 타블릿](https://github.com/jkyou1127-ship-it/tablet) 앱의 펜 입력도 받습니다(Windows 펜으로 넣고, 안 되는 PC는 절대 좌표 마우스로). 컨트롤 패드 기능은 그대로입니다.
+수신 프로그램 11부터는 osu!lazer 에서 키(Z/X)가 잘 들어가도록 osu! 타블릿 위치를 기본으로 **절대 좌표 마우스**로 넣습니다(OpenTabletDriver 절대 좌표 모드와 같은 방식). Windows Ink 펜으로 넣으려면 `ControlPadReceiver.exe -ink` 로 실행하세요.
 
 소스는 `receiver/go/`에 있고 `scripts/build-receiver.sh`로 빌드합니다. Python이 있다면 같은 일을 하는 `receiver/controlpad_receiver.py`를 써도 됩니다.
 

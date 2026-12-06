@@ -71,7 +71,9 @@ type pointerTypeInfo struct {
 	_   [24]byte
 }
 
-// winPen 은 합성 펜 장치를 하나 만들어 두고 쓴다. 만들 수 없으면(Windows 10 1809 이전 등) 절대 좌표 마우스로 넣는다.
+// useInk 가 켜져 있으면(-ink) 합성 펜 장치(Windows Ink)로 넣는다. 만들 수 없으면(Windows 10 1809 이전 등) 절대 좌표 마우스로 넣는다.
+// 기본은 절대 좌표 마우스다: osu!lazer 는 Windows Ink 펜이 판 위에 있으면 키(Z/X)를 받지 않는 일이 있어서,
+// OpenTabletDriver 의 절대 좌표 모드처럼 마우스 위치를 바로 정해 주는 쪽이 더 잘 맞는다.
 var winPen struct {
 	sync.Mutex
 	dev    uintptr
@@ -84,10 +86,12 @@ var winPen struct {
 func (winInjector) Pen(x, y float64, inRange, tip, barrel bool) {
 	winPen.Lock()
 	defer winPen.Unlock()
-	if !winPen.failed && injectPen(x, y, inRange, tip, barrel) {
+	if useInk && !winPen.failed && injectPen(x, y, inRange, tip, barrel) {
 		return
 	}
-	winPen.failed = true
+	if useInk {
+		winPen.failed = true
+	}
 	// 대신: 절대 좌표 마우스(0~65535 = 주 모니터 전체). 펜 끝은 왼쪽 버튼.
 	if inRange || tip {
 		sendMouse(int(x*65535+0.5), int(y*65535+0.5), 0, 0x0001|0x8000) // MOVE | ABSOLUTE

@@ -5,7 +5,7 @@ package main
 //   x, y 는 0~65535 로 나타낸 주 모니터 안의 위치. 상태 비트 0 = 펜이 판 위에 있음(호버),
 //   1 = 펜 끝이 닿음(클릭), 2 = 펜 옆 버튼(배럴).
 // 이 수신 프로그램(버전 10부터)은 키 패킷 답의 상태 바이트 비트 1 로 펜 패킷을 받을 수 있음을 알린다.
-// Windows 에서는 진짜 펜(Windows Ink)으로 넣고, 그게 안 되는 PC 에서는 절대 좌표 마우스로 넣는다.
+// Windows 에서는 기본으로 절대 좌표 마우스로 넣는다(-ink 를 주면 Windows Ink 펜).
 
 type penPacket struct {
 	seq                  uint32
@@ -28,6 +28,9 @@ func parsePen(p []byte) (penPacket, bool) {
 		barrel:  f&4 != 0,
 	}, true
 }
+
+// useInk 는 펜 패킷을 Windows Ink 펜으로 넣을지 정한다(-ink). 끄면(기본) 절대 좌표 마우스로 넣는다.
+var useInk bool
 
 // penner 는 펜 입력을 넣을 수 있는 Injector 다.
 type penner interface {
