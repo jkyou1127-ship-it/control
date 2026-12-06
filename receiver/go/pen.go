@@ -3,7 +3,7 @@ package main
 // 펜(타블릿) 입력: osu! 타블릿 앱이 보내는 절대 위치 패킷.
 //   'C' 'T' 버전(1) 순번(4바이트) x(2바이트) y(2바이트) 상태(1바이트), big-endian.
 //   x, y 는 0~65535 로 나타낸 주 모니터 안의 위치. 상태 비트 0 = 펜이 판 위에 있음(호버),
-//   1 = 펜 끝이 닿음(클릭), 2 = 펜 옆 버튼(배럴).
+//   1 = 펜 끝이 닿음(클릭), 2 = 펜 옆 버튼(배럴), 3 = 펜 대신 절대 좌표 마우스로 넣어 달라(버전 13부터).
 // 이 수신 프로그램(버전 10부터)은 키 패킷 답의 상태 바이트 비트 1 로 펜 패킷을 받을 수 있음을 알린다.
 // Windows 에서는 진짜 펜(Windows Ink)으로 넣는다(-mouse 를 주거나 펜을 못 쓰는 PC 에서는 절대 좌표 마우스).
 
@@ -11,6 +11,7 @@ type penPacket struct {
 	seq                  uint32
 	x, y                 float64 // 0~1
 	inRange, tip, barrel bool
+	mouse                bool // 펜 대신 절대 좌표 마우스로
 }
 
 // parsePen 은 펜 패킷이면 그 내용을 돌려준다.
@@ -26,6 +27,7 @@ func parsePen(p []byte) (penPacket, bool) {
 		inRange: f&1 != 0,
 		tip:     f&2 != 0,
 		barrel:  f&4 != 0,
+		mouse:   f&8 != 0,
 	}, true
 }
 
@@ -34,7 +36,7 @@ var useInk = true
 
 // penner 는 펜 입력을 넣을 수 있는 Injector 다.
 type penner interface {
-	Pen(x, y float64, inRange, tip, barrel bool)
+	Pen(x, y float64, inRange, tip, barrel, mouse bool)
 }
 
 // Pen 은 펜 상태를 따라간다. nil 이어도 안전하다(펜을 쓰지 않는 시험용 app).
@@ -43,6 +45,7 @@ type Pen struct {
 	seq    uint32
 	x, y   float64
 	active bool // 판 위에 있거나 닿아 있음
+	mouse  bool // 마지막 패킷이 마우스 방식이었는지
 }
 
 func (p *Pen) Feed(pk penPacket) {
@@ -52,8 +55,9 @@ func (p *Pen) Feed(pk penPacket) {
 	p.seq = pk.seq
 	p.x, p.y = pk.x, pk.y
 	p.active = pk.inRange || pk.tip
+	p.mouse = pk.mouse
 	if pn, ok := p.inj.(penner); ok {
-		pn.Pen(pk.x, pk.y, pk.inRange, pk.tip, pk.barrel)
+		pn.Pen(pk.x, pk.y, pk.inRange, pk.tip, pk.barrel, pk.mouse)
 	}
 }
 
@@ -69,7 +73,7 @@ func (p *Pen) ReleaseAll() {
 	}
 	p.active = false
 	if pn, ok := p.inj.(penner); ok {
-		pn.Pen(p.x, p.y, false, false, false)
+		pn.Pen(p.x, p.y, false, false, false, p.mouse)
 	}
 }
 

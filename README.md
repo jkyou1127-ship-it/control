@@ -216,6 +216,7 @@ PC에 아무것도 설치하지 않습니다. 태블릿이 블루투스 키보�
 
 수신 프로그램 10부터는 [osu! 타블릿](https://github.com/jkyou1127-ship-it/tablet) 앱의 펜 입력도 받습니다(Windows 펜으로 넣고, 안 되는 PC는 절대 좌표 마우스로). 컨트롤 패드 기능은 그대로입니다.
 수신 프로그램 12부터는 osu! 타블릿 앱의 클릭이 펜 끝 누르기로 들어옵니다(osu!lazer 는 펜이 판 위에 있으면 Z/X 키를 받지 않음). 펜 대신 절대 좌표 마우스로 넣으려면 `ControlPadReceiver.exe -mouse` 로 실행하세요.
+수신 프로그램 13부터는 osu! 타블릿 앱 설정(PC 입력 방식)에서 펜 대신 **마우스 위치 + Z/X 키**로 넣도록 고를 수 있습니다.
 
 소스는 `receiver/go/`에 있고 `scripts/build-receiver.sh`로 빌드합니다. Python이 있다면 같은 일을 하는 `receiver/controlpad_receiver.py`를 써도 됩니다.
 

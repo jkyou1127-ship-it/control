@@ -259,8 +259,8 @@ func (printer) Button(i int, down bool) {
 	}
 }
 func (printer) Wheel(steps int) { fmt.Printf("휠 %+d\n", steps) }
-func (printer) Pen(x, y float64, inRange, tip, barrel bool) {
-	fmt.Printf("펜 %.3f %.3f 판위=%v 닿음=%v 배럴=%v\n", x, y, inRange, tip, barrel)
+func (printer) Pen(x, y float64, inRange, tip, barrel, mouse bool) {
+	fmt.Printf("펜 %.3f %.3f 판위=%v 닿음=%v 배럴=%v 마우스=%v\n", x, y, inRange, tip, barrel, mouse)
 }
 
 func localAddresses() []string {
@@ -389,10 +389,10 @@ func (a *app) serve(conn *net.UDPConn, hostname string) {
 }
 
 // ackPacket 은 키 패킷에 대한 답이다: 'C' 'A' 순번(4바이트) 상태(1바이트, 비트 0 = 입력 일시정지 중,
-// 비트 1 = 펜 패킷('C' 'T')을 받을 수 있음).
+// 비트 1 = 펜 패킷('C' 'T')을 받을 수 있음, 비트 2 = 펜 패킷의 마우스 방식 비트를 앎).
 // 옛 앱은 앞의 6바이트만 읽으므로 상태 바이트가 붙어도 괜찮다.
 func ackPacket(p []byte, paused bool) []byte {
-	flags := byte(2)
+	flags := byte(2 | 4)
 	if paused {
 		flags |= 1
 	}

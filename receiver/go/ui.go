@@ -185,9 +185,9 @@ func (u uiInjector) Button(i int, down bool) {
 	}
 }
 func (u uiInjector) Wheel(steps int) { u.inner.Wheel(steps); u.state.moved(time.Now()) }
-func (u uiInjector) Pen(x, y float64, inRange, tip, barrel bool) {
+func (u uiInjector) Pen(x, y float64, inRange, tip, barrel, mouse bool) {
 	if pn, ok := u.inner.(penner); ok {
-		pn.Pen(x, y, inRange, tip, barrel)
+		pn.Pen(x, y, inRange, tip, barrel, mouse)
 	}
 	u.state.moved(time.Now())
 	if tip {

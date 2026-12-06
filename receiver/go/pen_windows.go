@@ -82,14 +82,17 @@ var winPen struct {
 	mouseL bool // 마우스로 대신 넣을 때 왼쪽 버튼 상태
 }
 
-func (winInjector) Pen(x, y float64, inRange, tip, barrel bool) {
+func (winInjector) Pen(x, y float64, inRange, tip, barrel, mouse bool) {
 	winPen.Lock()
 	defer winPen.Unlock()
-	if useInk && !winPen.failed && injectPen(x, y, inRange, tip, barrel) {
+	if !mouse && useInk && !winPen.failed && injectPen(x, y, inRange, tip, barrel) {
 		return
 	}
-	if useInk {
+	if !mouse && useInk {
 		winPen.failed = true
+	}
+	if mouse && winPen.dev != 0 && (winPen.inside || winPen.tip) {
+		injectPen(x, y, false, false, false) // 펜으로 넣던 중이면 먼저 판에서 뗀다
 	}
 	// 대신: 절대 좌표 마우스(0~65535 = 주 모니터 전체). 펜 끝은 왼쪽 버튼.
 	if inRange || tip {

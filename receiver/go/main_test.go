@@ -18,7 +18,7 @@ func (r *recorder) Key(u int, d bool)    { r.events = append(r.events, fmt.Sprin
 func (r *recorder) Move(dx, dy int)      { r.events = append(r.events, fmt.Sprintf("move %d %d", dx, dy)) }
 func (r *recorder) Button(i int, d bool) { r.events = append(r.events, fmt.Sprintf("btn %d %v", i, d)) }
 func (r *recorder) Wheel(s int)          { r.events = append(r.events, fmt.Sprintf("wheel %d", s)) }
-func (r *recorder) Pen(x, y float64, in, tip, barrel bool) {
+func (r *recorder) Pen(x, y float64, in, tip, barrel, mouse bool) {
 	r.events = append(r.events, fmt.Sprintf("pen %.2f %.2f %v %v %v", x, y, in, tip, barrel))
 }
 
@@ -246,7 +246,7 @@ func TestPauseDropsInputAndReleasesHeldKeys(t *testing.T) {
 
 func TestAckCarriesPauseFlagAndGraph(t *testing.T) {
 	p := keyPacket(0x01020304)
-	if a := ackPacket(p, false); string(a[:2]) != "CA" || a[2] != 1 || a[5] != 4 || a[6]&1 != 0 || a[6]&2 == 0 {
+	if a := ackPacket(p, false); string(a[:2]) != "CA" || a[2] != 1 || a[5] != 4 || a[6]&1 != 0 || a[6]&2 == 0 || a[6]&4 == 0 {
 		t.Fatalf("ack %v", a)
 	}
 	if a := ackPacket(p, true); a[6]&1 == 0 {
@@ -363,6 +363,9 @@ func TestPenPacket(t *testing.T) {
 	pk, ok := parsePen(penPkt(7, 65535, 0, 3))
 	if !ok || pk.seq != 7 || pk.x != 1 || pk.y != 0 || !pk.inRange || !pk.tip || pk.barrel {
 		t.Fatalf("%+v %v", pk, ok)
+	}
+	if pk, _ := parsePen(penPkt(1, 0, 0, 8)); !pk.mouse || pk.inRange {
+		t.Fatalf("mouse flag: %+v", pk)
 	}
 	if _, ok := parsePen(mousePkt(1, 0, 0, 0, 0)); ok {
 		t.Fatal("mouse packet parsed as pen")
