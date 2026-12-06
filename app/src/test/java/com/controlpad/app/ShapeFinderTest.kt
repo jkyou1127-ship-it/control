@@ -134,4 +134,18 @@ class ShapeFinderTest {
             for (b in l.buttons) if (b.image.isNotEmpty()) assertTrue("${f.name}: ${b.image}", b.image in saved)
         }
     }
+
+    @Test
+    fun hiddenTabletPieces() {
+        val l = Tablet.layout("오스", 16f / 10f)
+        val pad = l.buttons.first()
+        assertTrue(pad.isPad && pad.mode == PadButton.PAD_TABLET)
+        assertEquals(16f / 9f, pad.w * 1.6f / pad.h, 1e-3f)                    // 화면에서 16:9
+        assertEquals(listOf(0x1D, 0x1B), l.buttons.drop(1).map { it.keys.single() })   // Z X
+        assertEquals(PadButton.PAD_TABLET, PadButton.fromJson(JSONObject(pad.toJson().toString())).mode)
+        // 숨은 명령에 쓰는 프리셋 번호가 타타콘인지
+        assertTrue(Templates.names[Templates.TAIKO].startsWith("타타콘"))
+        assertTrue(Secret.isSdvx(Templates.create(4, "sdvx")))
+        assertFalse(Secret.isSdvx(Templates.create(1, "4k")))
+    }
 }

@@ -88,6 +88,12 @@ class EditorActivity : BaseActivity() {
             pad.buttons += k; view.selected = k; view.invalidate()
             editButton(k, isNew = true)
         }
+        // 숨은 명령으로 열린 오스 타블릿
+        if (Secret.unlocked) add("🎯 오스 타블릿 판") {
+            val aspect = view.width.coerceAtLeast(1).toFloat() / view.height.coerceAtLeast(1)
+            val pad0 = Tablet.layout("", aspect).buttons.first()
+            pad.buttons += pad0; view.selected = pad0; view.invalidate()
+        }
         add("타타콘 (태고 북: 카 D · 동 F · 동 J · 카 K)") {
             // 화면에서 정원이 되게 가로세로 비율을 맞춰 가운데에 놓는다(버튼 넷이 겹쳐 북 하나)
             val aspect = view.width.coerceAtLeast(1).toFloat() / view.height.coerceAtLeast(1)
@@ -598,6 +604,8 @@ class EditorActivity : BaseActivity() {
             text = if (b.isMouse) "위쪽 왼쪽·오른쪽은 좌클릭·우클릭(누르고 있는 동안 유지), 가운데는 휠입니다. " +
                 "휠은 위아래로 밀면 스크롤, 톡 누르면 휠클릭입니다.\n아래쪽 몸통을 문지르면 마우스가 움직입니다. " +
                 "좌클릭을 누른 채 다른 손가락으로 몸통을 움직이면 드래그가 됩니다."
+            else if (b.mode == PadButton.PAD_TABLET) "오스 타블릿: 판 위에서 움직인 만큼 커서가 따라갑니다(판 전체 = 1920×1080 화면).\n" +
+                "클릭은 옆의 Z · X 버튼으로 합니다."
             else "한 손가락으로 움직이면 마우스 이동, 두 손가락으로 움직이면 스크롤입니다.\n" +
                 "드래그하려면 '좌클릭' 키를 넣은 버튼을 따로 그려서 누른 채로 움직이세요."
         })
@@ -614,7 +622,8 @@ class EditorActivity : BaseActivity() {
         val tap = CheckBox(this).apply {
             text = "탭하면 클릭 (한 손가락 = 좌클릭, 두 손가락 = 우클릭)"; isChecked = b.mode == PadButton.PAD_TAP
         }
-        if (!b.isMouse) box.addView(tap)
+        val tablet = b.mode == PadButton.PAD_TABLET
+        if (!b.isMouse && !tablet) box.addView(tap)
         val group = groupSpinner(b.group)
         box.addView(TextView(this).apply { text = "표시 조건"; setPadding(0, dp(8), 0, 0) })
         box.addView(group)
@@ -628,7 +637,7 @@ class EditorActivity : BaseActivity() {
             .setPositiveButton("확인") { _, _ ->
                 checkpoint()
                 b.sens = (sens.progress + 1).toFloat()
-                b.mode = if (tap.isChecked) PadButton.PAD_TAP else PadButton.PAD_NO_TAP
+                if (!tablet) b.mode = if (tap.isChecked) PadButton.PAD_TAP else PadButton.PAD_NO_TAP     // 타블릿은 그대로
                 b.label = label.text.toString().trim()
                 b.group = group.selectedItemPosition
                 view.invalidate()

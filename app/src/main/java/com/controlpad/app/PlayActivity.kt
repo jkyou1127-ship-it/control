@@ -132,6 +132,7 @@ class PlayActivity : BaseActivity() {
 
     private fun show(original: PadLayout) {
         current = original
+        Secret.opened(original)
         // 왼손 모드(실험실 기능): 실행 화면에서만 좌우를 뒤집는다.
         val layout = if (Labs.isOn("mirror-play")) Mirror.flip(original) else original
         Link.prefs.edit().putString("lastLayout", layout.id).apply()
@@ -219,6 +220,7 @@ class PlayActivity : BaseActivity() {
         if (isFinishing && Labs.isOn("session-summary")) view?.summary()?.let { (n, ms) ->
             android.widget.Toast.makeText(this, "이번 기록: ${n}번 누름 · ${Combo.format(ms)}", android.widget.Toast.LENGTH_LONG).show()
         }
+        if (isFinishing) current?.let { Secret.closed(it) }
         ui.removeCallbacks(tick)
         getSystemService(android.hardware.SensorManager::class.java)?.unregisterListener(shakeListener)
         view?.releaseAll()   // 화면을 떠날 때 PC 에 키가 눌린 채로 남지 않게 한다.
@@ -457,6 +459,7 @@ class PlayView(ctx: Context, private val layout: PadLayout) : View(ctx) {
 
     private fun notePress(b: PadButton) {
         val now = SystemClock.uptimeMillis()
+        Secret.pressed(b)
         buttons.indexOf(b).takeIf { it >= 0 }?.let { pressCount[it]++ }
         if (countKps) pressTimes.addLast(now)
         lastPress = now
@@ -698,6 +701,12 @@ class PlayView(ctx: Context, private val layout: PadLayout) : View(ctx) {
         taps.postDelayed({ state.release(keys); send() }, TAP_MS)
     }
 
+    /** 오스 타블릿: 판 안의 자리(0~1)를 PC 화면 자리로 보낸다. */
+    private fun tabletAt(i: Int, x: Float, y: Float, start: Boolean) {
+        val b = buttons[i]
+        Link.sendTablet((x / width - b.x) / b.w, (y / height - b.y) / b.h, start)
+    }
+
     /** 트랙패드 위에서 손가락 하나가 (dx, dy) 만큼 움직였다. */
     private fun padMove(i: Int, dx: Float, dy: Float) {
         val b = buttons[i]
@@ -898,6 +907,7 @@ class PlayView(ctx: Context, private val layout: PadLayout) : View(ctx) {
                 if (b >= 0 && buttons[b].isKnob) lastAngle[e.getPointerId(idx)] = pointerAngle(b, e.getX(idx), e.getY(idx))
                 if (b >= 0 && buttons[b].isStick) { down(b); stickMove(b, e.getX(idx), e.getY(idx)); invalidate(); return true }
                 if (b >= 0 && buttons[b].isPad) { lastX[e.getPointerId(idx)] = e.getX(idx); lastY[e.getPointerId(idx)] = e.getY(idx) }
+                if (b >= 0 && buttons[b].isPad && buttons[b].mode == PadButton.PAD_TABLET) tabletAt(b, e.getX(idx), e.getY(idx), true)
                 down(b)
             }
             MotionEvent.ACTION_MOVE -> for (idx in 0 until e.pointerCount) {
@@ -908,6 +918,8 @@ class PlayView(ctx: Context, private val layout: PadLayout) : View(ctx) {
                     stickMove(before, e.getX(idx), e.getY(idx))
                 } else if (before >= 0 && buttons[before].isMouse) {
                     mouseMove(id, before, e.getX(idx), e.getY(idx))
+                } else if (before >= 0 && buttons[before].isPad && buttons[before].mode == PadButton.PAD_TABLET) {
+                    tabletAt(before, e.getX(idx), e.getY(idx), false)      // 오스 타블릿: 절대 위치
                 } else if (before >= 0 && buttons[before].isPad) {
                     val x = e.getX(idx); val y = e.getY(idx)
                     val dx = x - (lastX[id] ?: x); val dy = y - (lastY[id] ?: y)
