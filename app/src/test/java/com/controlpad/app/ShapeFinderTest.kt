@@ -199,4 +199,14 @@ class ShapeFinderTest {
         assertEquals(1, penPacket(ByteArray(12), 0f, 0f, true, false)[11].toInt())
         assertEquals(0, penPacket(ByteArray(12), 0f, 0f, false, false)[11].toInt())
     }
+
+    @Test
+    fun boardBtReport() {
+        assertEquals(listOf(0x11, 0xFF, 0x7F, 0x00, 0x00, 0xFF), btPenReport(1f, 0f, true, true).map { it.toInt() and 0xFF })
+        assertEquals(0x10, btPenReport(0f, 0f, true, false)[0].toInt())
+        assertEquals(0, btPenReport(0f, 0f, false, false)[0].toInt())
+        val d = BtHid.DESCRIPTOR.map { it.toInt() and 0xFF }
+        assertEquals(d.count { it == 0xA1 }, d.count { it == 0xC0 })      // 컬렉션 짝
+        assertTrue(d.windowed(2).any { it == listOf(0x85, BtHid.PEN_ID) })
+    }
 }

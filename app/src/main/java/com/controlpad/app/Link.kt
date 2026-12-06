@@ -159,9 +159,19 @@ object Link {
     @Volatile private var penIn = false
     @Volatile private var penTip = false
 
-    val penReady: Boolean get() = mode == MODE_UDP && udp?.let { it.alive && it.penCapable } == true
+    val penReady: Boolean get() = if (mode == MODE_BT) bt?.host != null
+        else udp?.let { it.alive && it.penCapable } == true
 
-    private fun penNow() { runCatching { udp?.sendPen(penX, penY, penIn, penTip) } }
+    @Volatile private var penPending = false
+    private var penSentAt = 0L
+
+    private fun penNow() {
+        penSentAt = SystemClock.uptimeMillis()
+        if (mode == MODE_BT) runCatching { bt?.sendPen(penX, penY, penIn, penTip) }
+        else runCatching { udp?.sendPen(penX, penY, penIn, penTip) }
+    }
+
+    private val penFlush = Runnable { penPending = false; penNow() }
 
     fun tabletUp() {
         tabletX = -1f; tabletY = -1f
@@ -171,16 +181,30 @@ object Link {
     }
 
     fun setPenTip(on: Boolean) {
-        penTip = on
-        worker.postDelayed({ penNow() }, inputDelay.toLong())
+        worker.postDelayed({
+            penTip = on
+            if (penPending) { worker.removeCallbacks(penFlush); penPending = false }
+            penNow()
+        }, inputDelay.toLong())
     }
 
     fun sendTablet(nx: Float, ny: Float, start: Boolean) {
         if (penReady) {
             val x = nx.coerceIn(0f, 1f); val y = ny.coerceIn(0f, 1f)
             penIn = true
-            worker.postDelayed({ penX = x; penY = y; penNow() }, inputDelay.toLong())
             tabletX = nx; tabletY = ny
+            if (mode == MODE_BT) {
+                // 블루투스는 리포트 간격(약 8ms)보다 자주 보내면 밀리므로 마지막 위치만 묶어서 보낸다.
+                worker.postDelayed({
+                    penX = x; penY = y
+                    if (!penPending) {
+                        penPending = true
+                        worker.postDelayed(penFlush, (penSentAt + 8 - SystemClock.uptimeMillis()).coerceAtLeast(0))
+                    }
+                }, inputDelay.toLong())
+                return
+            }
+            worker.postDelayed({ penX = x; penY = y; penNow() }, inputDelay.toLong())
             return
         }
         val px = tabletX; val py = tabletY
@@ -317,7 +341,8 @@ class BtHid(private val ctx: Context) {
         }
 
         override fun onGetReport(device: BluetoothDevice, type: Byte, id: Byte, bufferSize: Int) {
-            runCatching { hid?.replyReport(device, type, id, if (id.toInt() == MOUSE_ID) ByteArray(4) else last) }
+            val data = when (id.toInt()) { MOUSE_ID -> ByteArray(4); PEN_ID -> ByteArray(6); else -> last }
+            runCatching { hid?.replyReport(device, type, id, data) }
         }
 
         override fun onSetReport(device: BluetoothDevice, type: Byte, id: Byte, data: ByteArray) {
@@ -401,6 +426,11 @@ class BtHid(private val ctx: Context) {
         } while (x != 0 || y != 0)
     }
 
+    fun sendPen(nx: Float, ny: Float, inRange: Boolean, tip: Boolean) {
+        val d = host ?: return
+        hid?.sendReport(d, PEN_ID, btPenReport(nx, ny, inRange, tip))
+    }
+
     fun stop() {
         val h = hid
         runCatching { host?.let { h?.disconnect(it) } }
@@ -426,6 +456,7 @@ class BtHid(private val ctx: Context) {
     companion object {
         const val REPORT_ID = 1
         const val MOUSE_ID = 2
+        const val PEN_ID = 3
 
         /** 수정키 8비트 + usage 0x00~0x97 비트맵(동시 입력 제한 없음). KeyState.report() 와 같은 형식. */
         val DESCRIPTOR: ByteArray = intArrayOf(
@@ -453,6 +484,18 @@ class BtHid(private val ctx: Context) {
             0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38,
             0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x03,
             0x81, 0x06,
+            0xC0, 0xC0,
+            0x05, 0x0D, 0x09, 0x02, 0xA1, 0x01,
+            0x85, PEN_ID,
+            0x09, 0x20, 0xA1, 0x00,
+            0x09, 0x42, 0x09, 0x44, 0x09, 0x3C, 0x09, 0x45, 0x09, 0x32,
+            0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x05, 0x81, 0x02,
+            0x95, 0x03, 0x81, 0x03,
+            0x05, 0x01, 0x09, 0x30, 0x75, 0x10, 0x95, 0x01,
+            0xA4, 0x55, 0x0D, 0x65, 0x13, 0x35, 0x00, 0x46, 0x3A, 0x20, 0x26, 0xFF, 0x7F, 0x81, 0x02,
+            0x09, 0x31, 0x46, 0x2C, 0x18, 0x81, 0x02,
+            0xB4,
+            0x05, 0x0D, 0x09, 0x30, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x01, 0x81, 0x02,
             0xC0, 0xC0,
         ).map { it.toByte() }.toByteArray()
     }
@@ -612,4 +655,16 @@ internal fun penPacket(d: ByteArray, nx: Float, ny: Float, inRange: Boolean, tip
     d[9] = (y shr 8).toByte(); d[10] = y.toByte()
     d[11] = ((if (inRange || tip) 1 else 0) or (if (tip) 2 else 0)).toByte()
     return d
+}
+
+internal fun btPenReport(nx: Float, ny: Float, inRange: Boolean, tip: Boolean): ByteArray {
+    val x = Math.round(nx.coerceIn(0f, 1f) * 32767)
+    val y = Math.round(ny.coerceIn(0f, 1f) * 32767)
+    val flags = (if (tip) 1 else 0) or (if (inRange || tip) 0x10 else 0)
+    return byteArrayOf(
+        flags.toByte(),
+        (x and 0xFF).toByte(), (x shr 8 and 0xFF).toByte(),
+        (y and 0xFF).toByte(), (y shr 8 and 0xFF).toByte(),
+        if (tip) 0xFF.toByte() else 0,
+    )
 }
