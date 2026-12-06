@@ -21,6 +21,9 @@ object Changelog {
     }
 
     val entries = listOf(
+        Entry("TTK+", listOf(
+            "실험실: '상태 줄에 실행 시간' 추가 — 실행 화면을 연 뒤 지난 시간(분:초)",
+        ), build = "TTK+"),
         Entry("TTK", listOf(
             "타타콘(태고 북): 북 하나를 가운데 왼쪽 · 오른쪽(동, 빨강)과 테두리 왼쪽 · 오른쪽(카, 파랑) 네 영역으로 — 기본 키 D F J K (프리셋 '타타콘', 편집 ＋추가)",
         ), build = "TTK"),

@@ -1,6 +1,6 @@
 {
-  "versionCode": 109,
-  "versionName": "TTK",
-  "build": "TTK",
-  "notes": "TTK: 타타콘(태고 북) — 동 · 카 네 영역, 기본 키 D F J K."
+  "versionCode": 110,
+  "versionName": "TTK+",
+  "build": "TTK+",
+  "notes": "TTK+: 실험실 '상태 줄에 실행 시간' 추가."
 }

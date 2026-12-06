@@ -154,7 +154,35 @@ object Link {
     private var tabletRemX = 0f
     private var tabletRemY = 0f
 
+    @Volatile private var penX = 0.5f
+    @Volatile private var penY = 0.5f
+    @Volatile private var penIn = false
+    @Volatile private var penTip = false
+
+    val penReady: Boolean get() = mode == MODE_UDP && udp?.let { it.alive && it.penCapable } == true
+
+    private fun penNow() { runCatching { udp?.sendPen(penX, penY, penIn, penTip) } }
+
+    fun tabletUp() {
+        tabletX = -1f; tabletY = -1f
+        if (!penIn) return
+        penIn = false
+        if (penReady) worker.postDelayed({ penNow() }, inputDelay.toLong())
+    }
+
+    fun setPenTip(on: Boolean) {
+        penTip = on
+        worker.postDelayed({ penNow() }, inputDelay.toLong())
+    }
+
     fun sendTablet(nx: Float, ny: Float, start: Boolean) {
+        if (penReady) {
+            val x = nx.coerceIn(0f, 1f); val y = ny.coerceIn(0f, 1f)
+            penIn = true
+            worker.postDelayed({ penX = x; penY = y; penNow() }, inputDelay.toLong())
+            tabletX = nx; tabletY = ny
+            return
+        }
         val px = tabletX; val py = tabletY
         tabletX = nx; tabletY = ny
         if (start || px < 0f) { tabletRemX = 0f; tabletRemY = 0f; return }
@@ -195,6 +223,7 @@ object Link {
             // 연주 중이 아닐 때도 가끔 보내서, PC 가 응답하는지(연결 상태)를 계속 확인한다.
             runCatching { udp?.send(lastReport) }
             if (active) runCatching { udp?.sendMouse(0, 0, 0, mouseButtons) }
+            if (active && (penIn || penTip) && penReady) penNow()
             worker.postDelayed(this, if (active) HEARTBEAT_MS else IDLE_PING_MS)
         }
     }
@@ -448,6 +477,8 @@ class UdpLink(val host: String, val port: Int) {
     /** PC 수신 프로그램에서 '입력 일시정지'를 켜 두었는지(수신 프로그램 v6 이상이 알려 준다). */
     @Volatile var pcPaused = false
         private set
+    @Volatile var penCapable = false
+        private set
     private val sentAt = java.util.concurrent.atomic.AtomicLongArray(64)   // 순번 % 64 → 보낸 시각(ns)
     @Volatile private var closed = false
 
@@ -463,6 +494,7 @@ class UdpLink(val host: String, val port: Int) {
                     if (p.length >= 2 && buf[0] == 'C'.code.toByte() && buf[1] == 'A'.code.toByte()) {
                         lastAck = SystemClock.elapsedRealtime()
                         pcPaused = p.length >= 7 && buf[6].toInt() and 1 != 0
+                        penCapable = p.length >= 7 && buf[6].toInt() and 2 != 0
                         if (p.length >= 6) {
                             val seq = (buf[2].toInt() and 0xFF shl 24) or (buf[3].toInt() and 0xFF shl 16) or
                                 (buf[4].toInt() and 0xFF shl 8) or (buf[5].toInt() and 0xFF)
@@ -497,6 +529,12 @@ class UdpLink(val host: String, val port: Int) {
         data[9] = (dy shr 8).toByte(); data[10] = dy.toByte()
         data[11] = buttons.toByte(); data[12] = wheel.coerceIn(-127, 127).toByte()
         socket.send(DatagramPacket(data, data.size, a, port))
+    }
+
+    fun sendPen(nx: Float, ny: Float, inRange: Boolean, tip: Boolean) {
+        if (closed) return
+        val a = addr ?: InetAddress.getByName(host).also { addr = it }
+        socket.send(DatagramPacket(penPacket(header('T', 5), nx, ny, inRange, tip), 12, a, port))
     }
 
     private fun header(kind: Char, payload: Int): ByteArray {
@@ -565,4 +603,13 @@ object Discovery {
             Handler(android.os.Looper.getMainLooper()).post { done(found.values.toList()) }
         }.start()
     }
+}
+
+internal fun penPacket(d: ByteArray, nx: Float, ny: Float, inRange: Boolean, tip: Boolean): ByteArray {
+    val x = Math.round(nx.coerceIn(0f, 1f) * 65535)
+    val y = Math.round(ny.coerceIn(0f, 1f) * 65535)
+    d[7] = (x shr 8).toByte(); d[8] = x.toByte()
+    d[9] = (y shr 8).toByte(); d[10] = y.toByte()
+    d[11] = ((if (inRange || tip) 1 else 0) or (if (tip) 2 else 0)).toByte()
+    return d
 }
