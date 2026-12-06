@@ -72,6 +72,7 @@ class PadButton(
             shape == SHAPE_DIAMOND -> kotlin.math.abs(dx) + kotlin.math.abs(dy) <= 1f
             // 좌우 끝이 뾰족한 육각형: 위아래 변은 가로 가운데 절반
             shape == SHAPE_HEX -> kotlin.math.abs(dx) <= 1f - 0.5f * kotlin.math.abs(dy)
+            Taiko.isDrum(shape) -> Taiko.inZone(shape, dx, dy)
             else -> true
         }
     }
@@ -112,6 +113,11 @@ class PadButton(
         const val SHAPE_DIAMOND = 3
         const val SHAPE_HEX = 4
         const val SHAPE_SQUARE = 5   // 모서리가 각진 사각형
+        // 타타콘(태고 북) 네 영역: 버튼 칸 전체가 북 하나이고, 그 안의 한 영역만 눌린다(Taiko 참고)
+        const val SHAPE_DON_L = 10   // 가운데 왼쪽(동)
+        const val SHAPE_DON_R = 11   // 가운데 오른쪽(동)
+        const val SHAPE_KA_L = 12    // 테두리 왼쪽(카)
+        const val SHAPE_KA_R = 13    // 테두리 오른쪽(카)
         const val TYPE_BUTTON = 0
         const val TYPE_KNOB = 1
         const val TYPE_TRACKPAD = 2  // 마우스를 움직이는 영역. mode 가 PAD_NO_TAP 이면 탭 클릭을 끈다
@@ -332,7 +338,7 @@ object Templates {
         "빈 레이아웃", "리듬게임 4키 (D F J K)", "리듬게임 7키 (S D F Space J K L)", "작업용 단축키",
         "사운드 볼텍스 · KSM (노브 2개)", "트랙패드 + 마우스 버튼", "숫자 키패드", "영문 키보드", "한글 키보드",
         "리듬게임 5키 (D F Space J K)", "리듬게임 6키 (S D F J K L)", "리듬게임 8키 (A S D F J K L ;)",
-        "방향키 + 액션 (Z X C V)", "방송 · 녹화 (F9~F12, 장면 1~4)", "탭 게임 (Z X + 트랙패드)",
+        "방향키 + 액션 (Z X C V)", "방송 · 녹화 (F9~F12, 장면 1~4)", "탭 게임 (Z X + 트랙패드)", "타타콘 (태고 북 D F J K)",
     )
 
     fun create(index: Int, name: String): PadLayout = when (index) {
@@ -353,6 +359,7 @@ object Templates {
         12 -> arrowsAndActions(name)
         13 -> streaming(name)
         14 -> tapGame(name)
+        15 -> PadLayout(name = name, buttons = Taiko.drum(0.5f, 0.5f, 0.94f, 16f / 10f).toMutableList())
         else -> PadLayout(name = name)
     }
 
@@ -883,6 +890,49 @@ object SketchKind {
 }
 
 /** 버튼 모양 고르기. 그린 모양(SHAPE_FREE)은 그림 에디터로만 만든다. */
+/**
+ * 타타콘(태고의 달인 북): 북 하나를 네 버튼으로 나눈다. 네 버튼은 같은 칸(정사각형 북)에 겹쳐 있고,
+ * 모양(SHAPE_DON_L 등)이 북의 어느 영역에서만 눌리는지를 정한다. 기본 키는 PC 태고 기본 배치 D F J K.
+ */
+object Taiko {
+    const val DON_RATIO = 0.62f        // 가운데(동) 원의 반지름: 북 반지름 대비
+    val zones = listOf(PadButton.SHAPE_KA_L, PadButton.SHAPE_DON_L, PadButton.SHAPE_DON_R, PadButton.SHAPE_KA_R)
+    val keys = listOf(0x07, 0x09, 0x0D, 0x0E)          // D F J K
+    val labels = listOf("카", "동", "동", "카")
+
+    fun isDrum(shape: Int) = shape in PadButton.SHAPE_DON_L..PadButton.SHAPE_KA_R
+    fun isDon(shape: Int) = shape == PadButton.SHAPE_DON_L || shape == PadButton.SHAPE_DON_R
+    fun isLeft(shape: Int) = shape == PadButton.SHAPE_DON_L || shape == PadButton.SHAPE_KA_L
+
+    /** dx, dy: 북 가운데를 0, 가장자리를 ±1 로 본 자리. */
+    fun inZone(shape: Int, dx: Float, dy: Float): Boolean {
+        val r2 = dx * dx + dy * dy
+        if (r2 > 1f) return false
+        if (isLeft(shape) != (dx < 0f)) return false
+        val inDon = r2 <= DON_RATIO * DON_RATIO
+        return if (isDon(shape)) inDon else !inDon
+    }
+
+    /** 영역 글자를 놓을 자리(북 대비 0~1). */
+    fun labelAt(shape: Int): Pair<Float, Float> = when (shape) {
+        PadButton.SHAPE_DON_L -> 0.5f - DON_RATIO * 0.25f to 0.5f
+        PadButton.SHAPE_DON_R -> 0.5f + DON_RATIO * 0.25f to 0.5f
+        PadButton.SHAPE_KA_L -> 0.5f - (1f + DON_RATIO) * 0.25f to 0.5f
+        else -> 0.5f + (1f + DON_RATIO) * 0.25f to 0.5f
+    }
+
+    /** 북 하나(버튼 넷). h 는 화면 높이 대비, aspect 는 화면 가로/세로 비율 — 화면에서 정원이 되게 폭을 맞춘다. */
+    fun drum(cx: Float, cy: Float, h: Float, aspect: Float): List<PadButton> {
+        val w = (h / aspect).coerceAtMost(0.98f)
+        val x = (cx - w / 2).coerceIn(0f, 1f - w)
+        val y = (cy - h / 2).coerceIn(0f, 1f - h)
+        return zones.mapIndexed { i, zone ->
+            PadButton(x, y, w, h, labels[i], mutableListOf(keys[i]), shape = zone,
+                color = if (isDon(zone)) 0xFFE53935.toInt() else 0xFF1E88E5.toInt())
+        }
+    }
+}
+
 object Shapes {
     val ids = listOf(PadButton.SHAPE_RECT, PadButton.SHAPE_OVAL, PadButton.SHAPE_DIAMOND, PadButton.SHAPE_HEX, PadButton.SHAPE_SQUARE)
     val names = listOf("둥근 사각형", "원형", "다이아몬드", "육각형", "각진 사각형")

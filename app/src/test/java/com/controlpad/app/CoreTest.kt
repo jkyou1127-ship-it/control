@@ -68,6 +68,24 @@ class CoreTest {
     }
 
     @Test
+    fun taikoDrumZones() {
+        val drum = Taiko.drum(0.5f, 0.5f, 0.8f, 1f)            // 정사각 화면: 0.1~0.9
+        assertEquals(4, drum.size)
+        assertEquals(listOf(0x07, 0x09, 0x0D, 0x0E), drum.map { it.keys.single() })    // D F J K
+        fun zoneAt(x: Float, y: Float) = drum.lastOrNull { it.contains(x, y) }?.shape
+        assertEquals(PadButton.SHAPE_DON_L, zoneAt(0.45f, 0.5f))      // 가운데 왼쪽
+        assertEquals(PadButton.SHAPE_DON_R, zoneAt(0.55f, 0.5f))      // 가운데 오른쪽
+        assertEquals(PadButton.SHAPE_KA_L, zoneAt(0.13f, 0.5f))       // 테두리 왼쪽
+        assertEquals(PadButton.SHAPE_KA_R, zoneAt(0.87f, 0.5f))       // 테두리 오른쪽
+        assertEquals(null, zoneAt(0.12f, 0.12f))                      // 북 밖(모서리)
+        // 저장 · 불러오기 뒤에도 영역이 그대로
+        assertEquals(PadButton.SHAPE_KA_R, PadButton.fromJson(JSONObject(drum[3].toJson().toString())).shape)
+        // 넓은 화면에서도 정원이 되게 폭을 줄인다
+        val wide = Taiko.drum(0.5f, 0.5f, 0.9f, 16f / 10f)
+        assertEquals(0.9f / 1.6f, wide[0].w, 1e-4f)
+    }
+
+    @Test
     fun ovalHitTestExcludesCorners() {
         val b = PadButton(0f, 0f, 0.2f, 0.2f, shape = PadButton.SHAPE_OVAL)
         assertTrue(b.contains(0.1f, 0.1f))
@@ -200,7 +218,7 @@ class CoreTest {
         assertTrue(OffsetPresets.all.all { kotlin.math.abs(it.x) <= Link.OFFSET_MAX && kotlin.math.abs(it.y) <= Link.OFFSET_MAX && it.delay in 0..Link.DELAY_MAX })
         assertEquals("기본", OffsetPresets.all[0].name)
         // 레이아웃 프리셋 14개(빈 레이아웃 포함), 새로 넣은 5개도 버튼이 있다
-        assertEquals(15, Templates.names.size)
+        assertEquals(16, Templates.names.size)
         for (i in 9..13) assertTrue(Templates.create(i, "t").buttons.size >= 5)
         // 모바일 기능: 토글 9개 + 카드 크기 = 10개
         assertEquals(17, Mobile.toggles.size)                                 // hd12 9개 + hd13 8개 (+ 카드 크기)

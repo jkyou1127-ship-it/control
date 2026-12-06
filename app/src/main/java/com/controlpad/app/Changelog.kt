@@ -23,6 +23,7 @@ object Changelog {
     val entries = listOf(
         Entry("KK", listOf(
             "목록 화면 오른쪽 아래에 'made by cupompu' 로고",
+            "타타콘(태고 북): 북 하나를 가운데 왼쪽 · 오른쪽(동, 빨강)과 테두리 왼쪽 · 오른쪽(카, 파랑) 네 영역으로 — 기본 키 D F J K (프리셋 '타타콘', 편집 ＋추가)",
         ), build = "KK"),
         Entry("HF2026.11.17.21.39", listOf(
             "핫픽스: 커뮤니티 카드에 레이아웃 미리보기 그림",

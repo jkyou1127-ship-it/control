@@ -88,6 +88,16 @@ class EditorActivity : BaseActivity() {
             pad.buttons += k; view.selected = k; view.invalidate()
             editButton(k, isNew = true)
         }
+        add("타타콘 (태고 북: 카 D · 동 F · 동 J · 카 K)") {
+            // 화면에서 정원이 되게 가로세로 비율을 맞춰 가운데에 놓는다(버튼 넷이 겹쳐 북 하나)
+            val aspect = view.width.coerceAtLeast(1).toFloat() / view.height.coerceAtLeast(1)
+            val drum = Taiko.drum(0.5f, 0.5f, 0.8f, aspect)
+            pad.buttons += drum
+            // 네 영역이 한 북으로 함께 움직이게 전부 선택해 둔다
+            multi.isChecked = true
+            view.selection.clear(); view.selection += drum; view.invalidate()
+            android.widget.Toast.makeText(this, "타타콘을 넣었습니다. 네 영역이 겹쳐 있어 함께 선택해 두었습니다", android.widget.Toast.LENGTH_SHORT).show()
+        }
         add("조이스틱 (4방향 키)") {
             val h = 0.42f
             val w = (h * view.height / view.width.coerceAtLeast(1)).coerceIn(0.08f, 0.6f)
@@ -723,8 +733,9 @@ class EditorActivity : BaseActivity() {
         showModeRows(b.mode)
 
         // 모양: 그린 버튼이면 '그린 모양'을 맨 앞에 두어 그대로 둘 수 있게 한다.
-        val shapeIds = (if (b.shape == PadButton.SHAPE_FREE) listOf(PadButton.SHAPE_FREE) else emptyList()) + Shapes.ids
-        val shapeNames = (if (b.shape == PadButton.SHAPE_FREE) listOf("그린 모양") else emptyList()) + Shapes.names
+        val keep = b.shape == PadButton.SHAPE_FREE || Taiko.isDrum(b.shape)       // 그린 모양 · 타타콘 영역은 그대로 둘 수 있게
+        val shapeIds = (if (keep) listOf(b.shape) else emptyList()) + Shapes.ids
+        val shapeNames = (if (keep) listOf(if (Taiko.isDrum(b.shape)) "타타콘 영역" else "그린 모양") else emptyList()) + Shapes.names
         box.addView(TextView(this).apply { text = "모양"; setPadding(0, dp(8), 0, 0) })
         val shape = Spinner(this).apply {
             adapter = ArrayAdapter(this@EditorActivity, android.R.layout.simple_spinner_dropdown_item, shapeNames)

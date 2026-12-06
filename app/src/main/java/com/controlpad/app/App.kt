@@ -155,6 +155,20 @@ class PadPainter(private val ctx: Context, private val theme: PadTheme = Themes.
                 p.lineTo(r.right, r.centerY()); p.lineTo(r.right - q, r.bottom); p.lineTo(r.left + q, r.bottom); p.close()
             }
             b.shape == PadButton.SHAPE_SQUARE -> p.addRect(r, cw)
+            Taiko.isDrum(b.shape) -> {
+                // 타타콘: 북(원)의 왼쪽/오른쪽 절반 중 가운데 원(동) 또는 바깥 고리(카)
+                val half = android.graphics.Path().apply {
+                    if (Taiko.isLeft(b.shape)) addRect(r.left, r.top, r.centerX(), r.bottom, cw) else addRect(r.centerX(), r.top, r.right, r.bottom, cw)
+                }
+                val outer = android.graphics.Path().apply { addOval(r, cw) }
+                val k = Taiko.DON_RATIO
+                val inner = android.graphics.Path().apply {
+                    addOval(RectF(r.centerX() - r.width() / 2 * k, r.centerY() - r.height() / 2 * k,
+                        r.centerX() + r.width() / 2 * k, r.centerY() + r.height() / 2 * k), cw)
+                }
+                p.set(if (Taiko.isDon(b.shape)) inner else outer.apply { op(inner, android.graphics.Path.Op.DIFFERENCE) })
+                p.op(half, android.graphics.Path.Op.INTERSECT)
+            }
             else -> p.addRoundRect(r, rad, rad, cw)
         }
         return p
@@ -359,8 +373,12 @@ class PadPainter(private val ctx: Context, private val theme: PadTheme = Themes.
             .coerceAtMost(r.width() * (if (b.isKnob) 0.9f else 1.5f) / label.length.coerceAtLeast(2))
             .coerceAtMost(if (b.isKnob) r.height() * 0.16f else Float.MAX_VALUE)
             .coerceIn(9f * density, 56f * density) * (if (textScaleOn) b.textScale / 100f else 1f)
-        val cy = r.centerY() - (text.descent() + text.ascent()) / 2
-        c.drawText(label, r.centerX(), cy, text)
+        // 타타콘 영역은 글자를 그 영역 가운데에 둔다(네 버튼이 같은 칸에 겹쳐 있으므로)
+        val (lx, ly) = if (Taiko.isDrum(b.shape)) Taiko.labelAt(b.shape).let { (u, v) -> r.left + r.width() * u to r.top + r.height() * v }
+            else r.centerX() to r.centerY()
+        if (Taiko.isDrum(b.shape)) text.textSize = (r.height() * 0.09f).coerceIn(9f * density, 40f * density)
+        val cy = ly - (text.descent() + text.ascent()) / 2
+        c.drawText(label, lx, cy, text)
 
         if (keyNames && combo.isNotEmpty() && combo != label && r.height() > 56 * density) {
             sub.color = if (pressed) 0xAA000000.toInt() else theme.text and 0x00FFFFFF or 0xAA000000.toInt()
