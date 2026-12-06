@@ -259,6 +259,9 @@ func (printer) Button(i int, down bool) {
 	}
 }
 func (printer) Wheel(steps int) { fmt.Printf("휠 %+d\n", steps) }
+func (printer) Pen(x, y float64, inRange, tip, barrel bool) {
+	fmt.Printf("펜 %.3f %.3f 판위=%v 닿음=%v 배럴=%v\n", x, y, inRange, tip, barrel)
+}
 
 func localAddresses() []string {
 	var out []string
@@ -278,6 +281,7 @@ type app struct {
 	state   *uiState
 	keys    *Keys
 	mouse   *Mouse
+	pen     *Pen
 	inputMu sync.Mutex
 
 	startFull bool   // -fullscreen: 전체 화면으로 시작
@@ -306,6 +310,7 @@ func (a *app) SetPaused(on bool) {
 	if on {
 		a.keys.ReleaseAll()
 		a.mouse.ReleaseAll()
+		a.pen.ReleaseAll()
 	}
 }
 
@@ -328,6 +333,7 @@ func (a *app) ReleaseAll() {
 	defer a.inputMu.Unlock()
 	a.keys.ReleaseAll()
 	a.mouse.ReleaseAll()
+	a.pen.ReleaseAll()
 }
 
 // serve 는 태블릿이 보내는 패킷을 받아 입력으로 바꾼다. 끝나지 않는다.
@@ -353,6 +359,12 @@ func (a *app) serve(conn *net.UDPConn, hostname string) {
 					a.mouse.Feed(m)
 				}
 				last = time.Now()
+			} else if pk, ok := parsePen(p); ok {
+				a.state.heard(time.Now())
+				if !paused {
+					a.pen.Feed(pk)
+				}
+				last = time.Now()
 			} else if seq, report, ok := parseKeys(p); ok {
 				if !paused {
 					a.keys.Feed(seq, report, from.String())
@@ -367,18 +379,20 @@ func (a *app) serve(conn *net.UDPConn, hostname string) {
 				}
 			}
 		}
-		if (len(a.keys.down) > 0 || a.mouse.buttons != 0) && time.Since(last) > timeout {
+		if (len(a.keys.down) > 0 || a.mouse.buttons != 0 || a.pen.Active()) && time.Since(last) > timeout {
 			a.keys.ReleaseAll()
 			a.mouse.ReleaseAll()
+			a.pen.ReleaseAll()
 		}
 		a.inputMu.Unlock()
 	}
 }
 
-// ackPacket 은 키 패킷에 대한 답이다: 'C' 'A' 순번(4바이트) 상태(1바이트, 비트 0 = 입력 일시정지 중).
+// ackPacket 은 키 패킷에 대한 답이다: 'C' 'A' 순번(4바이트) 상태(1바이트, 비트 0 = 입력 일시정지 중,
+// 비트 1 = 펜 패킷('C' 'T')을 받을 수 있음).
 // 옛 앱은 앞의 6바이트만 읽으므로 상태 바이트가 붙어도 괜찮다.
 func ackPacket(p []byte, paused bool) []byte {
-	var flags byte
+	flags := byte(2)
 	if paused {
 		flags |= 1
 	}
@@ -423,7 +437,7 @@ func main() {
 	state := newState()
 	state.Version, state.Hostname, state.Addresses, state.Port, state.Admin = version, hostname, localAddresses(), *port, isAdmin()
 	inj = uiInjector{inner: inj, state: state}
-	a := &app{state: state, keys: &Keys{inj: inj, down: map[int]bool{}}, mouse: &Mouse{inj: inj}, startFull: *full}
+	a := &app{state: state, keys: &Keys{inj: inj, down: map[int]bool{}}, mouse: &Mouse{inj: inj}, pen: &Pen{inj: inj}, startFull: *full}
 
 	fmt.Printf("Control Pad 수신 프로그램 · 버전 %d · 포트 %d\n", version, *port)
 	for _, addr := range state.Addresses {

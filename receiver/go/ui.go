@@ -185,6 +185,15 @@ func (u uiInjector) Button(i int, down bool) {
 	}
 }
 func (u uiInjector) Wheel(steps int) { u.inner.Wheel(steps); u.state.moved(time.Now()) }
+func (u uiInjector) Pen(x, y float64, inRange, tip, barrel bool) {
+	if pn, ok := u.inner.(penner); ok {
+		pn.Pen(x, y, inRange, tip, barrel)
+	}
+	u.state.moved(time.Now())
+	if tip {
+		u.state.pressed("펜", time.Now())
+	}
+}
 
 // keyName 은 HID usage 를 사람이 읽을 이름으로 바꾼다.
 func keyName(u int) string {

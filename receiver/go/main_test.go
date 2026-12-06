@@ -18,6 +18,9 @@ func (r *recorder) Key(u int, d bool)    { r.events = append(r.events, fmt.Sprin
 func (r *recorder) Move(dx, dy int)      { r.events = append(r.events, fmt.Sprintf("move %d %d", dx, dy)) }
 func (r *recorder) Button(i int, d bool) { r.events = append(r.events, fmt.Sprintf("btn %d %v", i, d)) }
 func (r *recorder) Wheel(s int)          { r.events = append(r.events, fmt.Sprintf("wheel %d", s)) }
+func (r *recorder) Pen(x, y float64, in, tip, barrel bool) {
+	r.events = append(r.events, fmt.Sprintf("pen %.2f %.2f %v %v %v", x, y, in, tip, barrel))
+}
 
 func keyPacket(seq uint32, down ...int) []byte {
 	rep := make([]byte, reportSize)
@@ -243,7 +246,7 @@ func TestPauseDropsInputAndReleasesHeldKeys(t *testing.T) {
 
 func TestAckCarriesPauseFlagAndGraph(t *testing.T) {
 	p := keyPacket(0x01020304)
-	if a := ackPacket(p, false); string(a[:2]) != "CA" || a[2] != 1 || a[5] != 4 || a[6] != 0 {
+	if a := ackPacket(p, false); string(a[:2]) != "CA" || a[2] != 1 || a[5] != 4 || a[6]&1 != 0 || a[6]&2 == 0 {
 		t.Fatalf("ack %v", a)
 	}
 	if a := ackPacket(p, true); a[6]&1 == 0 {
@@ -349,4 +352,40 @@ func TestSettingsRoundTrip(t *testing.T) {
 	if err := saveSettings(path, settings{OnTop: true}); err != nil || !loadSettings(path).OnTop {
 		t.Fatal("round trip", err)
 	}
+}
+
+func penPkt(seq uint32, x, y uint16, flags byte) []byte {
+	return []byte{'C', 'T', 1, byte(seq >> 24), byte(seq >> 16), byte(seq >> 8), byte(seq),
+		byte(x >> 8), byte(x), byte(y >> 8), byte(y), flags}
+}
+
+func TestPenPacket(t *testing.T) {
+	pk, ok := parsePen(penPkt(7, 65535, 0, 3))
+	if !ok || pk.seq != 7 || pk.x != 1 || pk.y != 0 || !pk.inRange || !pk.tip || pk.barrel {
+		t.Fatalf("%+v %v", pk, ok)
+	}
+	if _, ok := parsePen(mousePkt(1, 0, 0, 0, 0)); ok {
+		t.Fatal("mouse packet parsed as pen")
+	}
+	if _, ok := parseMouse(penPkt(1, 0, 0, 0)); ok {
+		t.Fatal("pen packet parsed as mouse")
+	}
+}
+
+func TestPenFeedAndRelease(t *testing.T) {
+	r := &recorder{}
+	p := &Pen{inj: r}
+	feedPen := func(b []byte) { pk, _ := parsePen(b); p.Feed(pk) }
+	feedPen(penPkt(2, 32768, 32768, 1))
+	feedPen(penPkt(1, 0, 0, 1)) // 늦게 온 옛 패킷은 무시
+	p.ReleaseAll()
+	p.ReleaseAll()              // 두 번째는 아무것도 하지 않음
+	feedPen(penPkt(1, 0, 0, 1)) // 놓은 뒤에는 1부터 다시 받음(앱 재시작)
+	want := []string{"pen 0.50 0.50 true false false", "pen 0.50 0.50 false false false", "pen 0.00 0.00 true false false"}
+	if !reflect.DeepEqual(r.events, want) {
+		t.Fatalf("%v", r.events)
+	}
+	var nilPen *Pen
+	nilPen.Feed(penPacket{seq: 1})
+	nilPen.ReleaseAll()
 }
