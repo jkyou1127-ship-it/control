@@ -151,4 +151,44 @@ class ShapeFinderTest {
         assertEquals(Extra.H2, Extra.h("오스"))
         assertNotEquals(Extra.H1, Extra.h("3/9"))
     }
+
+    private fun memStore() = object : Extra.Store {
+        val m = HashMap<String, Int>()
+        override fun get(k: String) = m[k] ?: 0
+        override fun set(k: String, v: Int) { m[k] = v }
+    }
+
+    private fun play(l: PadLayout, aTimes: Int, bTimes: Int) {
+        Extra.opened(l)
+        val a = l.buttons.first { it.label == "BT-A" }; val b = l.buttons.first { it.label == "BT-B" }
+        repeat(aTimes) { Extra.pressed(a) }; repeat(bTimes) { Extra.pressed(b) }
+        Extra.closed(l)
+    }
+
+    @Test
+    fun boardCommand() {
+        Extra.store = memStore(); Extra.reset()
+        val sdvx = Templates.create(4, "s")
+        play(sdvx, 0, 0); play(sdvx, 3, 10)
+        assertFalse(Extra.created(1, "오스"))                  // 다른 프리셋
+        assertFalse(Extra.created(Templates.TAIKO, "오스2"))
+        assertTrue(Extra.created(Templates.TAIKO, " 오스 "))
+        assertTrue(Extra.unlocked)
+
+        // 첫 실행에서 누르면 안 된다 · 수가 다르면 안 된다
+        Extra.store = memStore(); Extra.reset()
+        play(sdvx, 3, 10)
+        assertFalse(Extra.created(Templates.TAIKO, "오스"))
+        Extra.store = memStore(); Extra.reset()
+        play(sdvx, 0, 0); play(sdvx, 3, 11)
+        assertFalse(Extra.created(Templates.TAIKO, "오스"))
+
+        // 나가는 방법과 상관없이(종료 처리 없이도) 누른 순간 맞으면 된다
+        Extra.store = memStore(); Extra.reset()
+        play(sdvx, 0, 0)
+        Extra.opened(sdvx)
+        repeat(10) { Extra.pressed(sdvx.buttons.first { it.label == "BT-B" }) }
+        repeat(3) { Extra.pressed(sdvx.buttons.first { it.label == "BT-A" }) }
+        assertTrue(Extra.created(Templates.TAIKO, "오스"))
+    }
 }

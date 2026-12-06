@@ -949,14 +949,21 @@ object Board {
 }
 
 object Extra {
-    private val prefs get() = Link.prefs
+    interface Store { fun get(k: String): Int; fun set(k: String, v: Int) }
+    var store: Store = object : Store {
+        override fun get(k: String) = Link.prefs.getInt(k, 0)
+        override fun set(k: String, v: Int) { Link.prefs.edit().putInt(k, v).apply() }
+    }
     var unlocked: Boolean
-        get() = prefs.getBoolean("tabletUnlocked", false)
-        set(v) = prefs.edit().putBoolean("tabletUnlocked", v).apply()
+        get() = runCatching { Link.prefs.getBoolean("tabletUnlocked", false) }.getOrDefault(false) || store.get("x8") == 1
+        set(v) = store.set("x8", if (v) 1 else 0)
     private var armed: Boolean
-        get() = prefs.getBoolean("x7", false)
-        set(v) = prefs.edit().putBoolean("x7", v).apply()
-    private var opens = 0
+        get() = store.get("x7") == 1
+        set(v) { if (armed != v) store.set("x7", if (v) 1 else 0) }
+    private var opens: Int
+        get() = store.get("x6")
+        set(v) { if (opens != v) store.set("x6", v) }
+    private var on = false
     private var a = 0
     private var b = 0
     internal const val H1 = "e781c9c378d241c4c6958b14b76f9902f81e235e61a9268f17ca0645bc601221"
@@ -965,28 +972,33 @@ object Extra {
     internal fun h(s: String) = java.security.MessageDigest.getInstance("SHA-256")
         .digest(("cp:" + s).toByteArray()).joinToString("") { "%02x".format(it) }
 
-    fun isSdvx(l: PadLayout) = l.buttons.any { it.label == "BT-A" } && l.buttons.any { it.label == "BT-B" }
+    fun isSdvx(l: PadLayout) = l.buttons.any { it.label.trim().equals("BT-A", true) } &&
+        l.buttons.any { it.label.trim().equals("BT-B", true) }
 
     fun opened(l: PadLayout) {
         a = 0; b = 0
-        opens = if (isSdvx(l)) opens + 1 else 0
+        on = isSdvx(l)
+        opens = if (on) opens + 1 else 0
     }
 
     fun pressed(x: PadButton) {
-        if (x.label == "BT-A") a++ else if (x.label == "BT-B") b++
+        if (!on) return
+        val t = x.label.trim().uppercase()
+        if (t == "BT-A") a++ else if (t == "BT-B") b++ else return
+        if (opens >= 2) armed = h("$a/$b") == H1
     }
 
     fun closed(l: PadLayout) {
-        if (isSdvx(l) && opens >= 2 && h("$a/$b") == H1) armed = true
+        if (on && opens >= 2 && h("$a/$b") == H1) armed = true
     }
 
     fun created(templateIndex: Int, name: String): Boolean {
         if (!armed || templateIndex != Templates.TAIKO || h(name.trim()) != H2) return false
-        armed = false; unlocked = true
+        armed = false; opens = 0; unlocked = true
         return true
     }
 
-    fun reset() { opens = 0; a = 0; b = 0 }
+    fun reset() { opens = 0; armed = false; on = false; a = 0; b = 0 }
 }
 
 object Shapes {

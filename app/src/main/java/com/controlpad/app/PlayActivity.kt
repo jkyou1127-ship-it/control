@@ -220,7 +220,7 @@ class PlayActivity : BaseActivity() {
         if (isFinishing && Labs.isOn("session-summary")) view?.summary()?.let { (n, ms) ->
             android.widget.Toast.makeText(this, "이번 기록: ${n}번 누름 · ${Combo.format(ms)}", android.widget.Toast.LENGTH_LONG).show()
         }
-        if (isFinishing) current?.let { Extra.closed(it) }
+        current?.let { Extra.closed(it) }
         ui.removeCallbacks(tick)
         getSystemService(android.hardware.SensorManager::class.java)?.unregisterListener(shakeListener)
         view?.releaseAll()   // 화면을 떠날 때 PC 에 키가 눌린 채로 남지 않게 한다.
