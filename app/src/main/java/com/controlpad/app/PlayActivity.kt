@@ -109,6 +109,10 @@ class PlayActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val layout = LayoutStore.load(this, intent.getStringExtra("id") ?: "") ?: run { finish(); return }
+        if (layout.buttons.any { it.isPad && it.mode == PadButton.PAD_TABLET }) {
+            startActivity(android.content.Intent(this, BoardActivity::class.java))
+            finish(); return
+        }
         if (!Mobile.screenOff) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (Mobile.secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (Mobile.maxBright) window.attributes = window.attributes.apply { screenBrightness = 1f }
@@ -343,7 +347,6 @@ class PlayView(ctx: Context, private val layout: PadLayout) : View(ctx) {
     private val labKpsColor = Labs.isOn("kps-color")
     private val labGrid = Labs.isOn("play-grid")
     private val labLayoutName = Labs.isOn("status-layout-name")
-    private val labSessionTime = Labs.isOn("status-session-time")
     private val hasBoard = layout.buttons.any { it.isPad && it.mode == PadButton.PAD_TABLET }
     private val tipOn = BooleanArray(layout.buttons.size)
     private var tips = 0
@@ -1132,11 +1135,6 @@ class PlayView(ctx: Context, private val layout: PadLayout) : View(ctx) {
         if (labAutoHide && connected && !autoHidden) postInvalidateDelayed(5100 - (SystemClock.uptimeMillis() - startedAt))
         if (!labHideStatus && !autoHidden) parts += (if (connected) "● " else "○ ") + status
         if (labLayoutName && layout.name.isNotEmpty()) parts += layout.name
-        if (labSessionTime) {
-            val sec = (SystemClock.uptimeMillis() - startedAt) / 1000
-            parts += "%d:%02d".format(sec / 60, sec % 60)
-            postInvalidateDelayed(1000)
-        }
         if (labFps) {
             val t = SystemClock.uptimeMillis()
             frameTimes.addLast(t)

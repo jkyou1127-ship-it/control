@@ -340,7 +340,7 @@ class MainActivity : BaseActivity() {
                         else Templates.create(which, name)
                     LayoutStore.save(this, l)
                     if (unlocked) toast("🎯 오스 타블릿이 열렸습니다")
-                    open(EditorActivity::class.java, l.id)
+                    open(if (unlocked) PlayActivity::class.java else EditorActivity::class.java, l.id)
                 }
             }.show()
     }

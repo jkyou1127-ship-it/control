@@ -88,11 +88,6 @@ class EditorActivity : BaseActivity() {
             pad.buttons += k; view.selected = k; view.invalidate()
             editButton(k, isNew = true)
         }
-        if (Extra.unlocked) add("🎯 오스 타블릿 판") {
-            val aspect = view.width.coerceAtLeast(1).toFloat() / view.height.coerceAtLeast(1)
-            val pad0 = Board.layout("", aspect).buttons.first()
-            pad.buttons += pad0; view.selected = pad0; view.invalidate()
-        }
         add("타타콘 (태고 북: 카 D · 동 F · 동 J · 카 K)") {
             // 화면에서 정원이 되게 가로세로 비율을 맞춰 가운데에 놓는다(버튼 넷이 겹쳐 북 하나)
             val aspect = view.width.coerceAtLeast(1).toFloat() / view.height.coerceAtLeast(1)

@@ -36,6 +36,11 @@
             android:name=".PlayActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:screenOrientation="sensorLandscape" />
+        <activity
+            android:name=".BoardActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:screenOrientation="sensorLandscape" />
+        <activity android:name=".BoardSettingsActivity" />
         <activity android:name=".SettingsActivity" />
         <activity android:name=".FeaturesActivity" />
         <activity android:name=".UpdateActivity" />
