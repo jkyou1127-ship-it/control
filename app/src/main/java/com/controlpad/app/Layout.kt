@@ -390,6 +390,7 @@ object Templates {
         "리듬게임 5키 (D F Space J K)", "리듬게임 6키 (S D F J K L)", "리듬게임 8키 (A S D F J K L ;)",
         "방향키 + 액션 (Z X C V)", "방송 · 녹화 (F9~F12, 장면 1~4)", "탭 게임 (Z X + 트랙패드)", "타타콘 (태고 북 D F J K)",
         "펌프 잇 업 싱글 · 손펌프 (Q E S Z C)", "펌프 잇 업 하프더블 · 손펌프", "펌프 잇 업 더블 · 손펌프",
+        "비트매니아 IIDX · 비트콘 (Z S X D C F V + 턴테이블)",
     )
 
     fun create(index: Int, name: String): PadLayout = when (index) {
@@ -414,6 +415,7 @@ object Templates {
         16 -> Pump.create(name, Pump.SINGLE)
         17 -> Pump.create(name, Pump.HALF)
         18 -> Pump.create(name, Pump.DOUBLE)
+        19 -> beatcon(name)
         else -> PadLayout(name = name)
     }
 
@@ -428,6 +430,28 @@ object Templates {
             )
         }
         l.buttons += Restart.button(1, 0.845f, 0.04f, 0.14f, 0.2f)
+        return l
+    }
+
+    /** 비트매니아 IIDX 시뮬레이터(LR2·beatoraja) 기본 키: 1~7 = Z S X D C F V, 턴테이블 = 왼쪽 Shift / 왼쪽 Ctrl, 스타트 = Enter. */
+    private fun beatcon(name: String): PadLayout {
+        val l = PadLayout(name = name)
+        val p = PadButton.PALETTE
+        l.buttons += PadButton(
+            0.02f, 0.3f, 0.3f, 0.66f, "턴테이블", mutableListOf(0xE1), color = p[3],
+            type = PadButton.TYPE_KNOB, keys2 = mutableListOf(0xE0), knobOut = PadButton.OUT_KEYS,
+        )
+        l.buttons += PadButton(0.02f, 0.04f, 0.14f, 0.2f, "START", mutableListOf(0x28), color = p[4])
+        l.buttons += Restart.button(1, 0.845f, 0.04f, 0.14f, 0.2f)
+        val x0 = 0.36f
+        val gap = 0.012f
+        val w = (0.98f - x0 - gap * 3) / 4
+        listOf("1" to 0x1D, "3" to 0x1B, "5" to 0x06, "7" to 0x19).forEachIndexed { i, (label, key) ->
+            l.buttons += PadButton(x0 + i * (w + gap), 0.54f, w, 0.42f, label, mutableListOf(key), color = p[7])
+        }
+        listOf("2" to 0x16, "4" to 0x07, "6" to 0x09).forEachIndexed { i, (label, key) ->
+            l.buttons += PadButton(x0 + w / 2 + gap / 2 + i * (w + gap), 0.28f, w, 0.24f, label, mutableListOf(key), color = p[0])
+        }
         return l
     }
 

@@ -68,6 +68,17 @@ class CoreTest {
     }
 
     @Test
+    fun beatconPreset() {
+        val l = Templates.create(19, "x")
+        val keys = l.buttons.filter { !it.isKnob && it.keys.isNotEmpty() }.map { it.keys[0] }.toSet()
+        assertTrue(keys.containsAll(listOf(0x1D, 0x16, 0x1B, 0x07, 0x06, 0x09, 0x19)))
+        val k = l.buttons.single { it.isKnob }
+        assertEquals(listOf(0xE1), k.keys); assertEquals(listOf(0xE0), k.keys2)
+        val seven = l.buttons.filter { it.label in listOf("1","2","3","4","5","6","7") }
+        for (a in seven) for (b in seven) if (a !== b) assertFalse(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h)
+    }
+
+    @Test
     fun pumpPresets() {
         val (single, half, dbl) = listOf(16, 17, 18).map { Templates.create(it, "t").buttons }
         assertEquals(5, single.size); assertEquals(6, half.size); assertEquals(10, dbl.size)
@@ -243,7 +254,7 @@ class CoreTest {
         assertTrue(OffsetPresets.all.all { kotlin.math.abs(it.x) <= Link.OFFSET_MAX && kotlin.math.abs(it.y) <= Link.OFFSET_MAX && it.delay in 0..Link.DELAY_MAX })
         assertEquals("기본", OffsetPresets.all[0].name)
         // 레이아웃 프리셋 14개(빈 레이아웃 포함), 새로 넣은 5개도 버튼이 있다
-        assertEquals(19, Templates.names.size)
+        assertEquals(20, Templates.names.size)
         for (i in 9..13) assertTrue(Templates.create(i, "t").buttons.size >= 5)
         // 모바일 기능: 토글 9개 + 카드 크기 = 10개
         assertEquals(17, Mobile.toggles.size)                                 // hd12 9개 + hd13 8개 (+ 카드 크기)
