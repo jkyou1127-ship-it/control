@@ -335,55 +335,49 @@ object Keyboard {
 }
 
 /**
- * 손펌프(펌프 잇 업을 손가락으로): 패드 하나는 ↖ ↗ 위, ● 가운데, ↙ ↘ 아래의 X 모양 5칸이다.
+ * 손펌프(펌프 잇 업을 손가락으로): 다른 프리셋처럼 화면을 채우는 버튼들. 패드 하나는 ↖ ↗ 위, ● 가운데, ↙ ↘ 아래의 X 모양 5칸이다.
  * 싱글 5칸, 하프더블은 더블의 가운데 6칸(1P 오른쪽 3칸 + 2P 왼쪽 3칸), 더블 10칸.
  * 키는 1P 가 Q E S Z C, 2P 가 숫자패드 7 9 5 1 3 (PC 의 Num Lock 이 켜져 있어야 한다). 버튼마다 바꿀 수 있다.
- * 오른쪽 위에 ESC 버튼이 하나 더 있다. 라이즈는 게임 안 키 설정에서 버튼을 눌러 지정하므로 키는 서로 다르기만 하면 된다.
+ * 라이즈는 게임 안 키 설정에서 버튼을 눌러 지정하므로 키는 서로 다르기만 하면 된다.
  */
 object Pump {
-    class Panel(val label: String, val key: Int, val col: Int, val row: Int, val color: Int)
+    const val SINGLE = 0
+    const val HALF = 1
+    const val DOUBLE = 2
 
     private val p = PadButton.PALETTE
-    private fun p1(col: Int, ul: Boolean = true, ur: Boolean = true, c: Boolean = true, dl: Boolean = true, dr: Boolean = true) = buildList {
-        if (ul) add(Panel("↖", 0x14, col, 0, p[3]))
-        if (ur) add(Panel("↗", 0x08, col + 2, 0, p[3]))
-        if (c) add(Panel("●", 0x16, col + 1, 1, p[5]))
-        if (dl) add(Panel("↙", 0x1D, col, 2, p[0]))
-        if (dr) add(Panel("↘", 0x06, col + 2, 2, p[0]))
-    }
-    private fun p2(col: Int, ul: Boolean = true, ur: Boolean = true, c: Boolean = true, dl: Boolean = true, dr: Boolean = true) = buildList {
-        if (ul) add(Panel("↖", 0x5F, col, 0, p[3]))
-        if (ur) add(Panel("↗", 0x61, col + 2, 0, p[3]))
-        if (c) add(Panel("●", 0x5D, col + 1, 1, p[5]))
-        if (dl) add(Panel("↙", 0x59, col, 2, p[0]))
-        if (dr) add(Panel("↘", 0x5B, col + 2, 2, p[0]))
+    private class Panel(val label: String, val key: Int, val col: Int, val row: Int, val color: Int)
+
+    // 1P: Q E S Z C, 2P: 숫자패드 7 9 5 1 3. col 은 패드 시작 칸(0 이면 3칸 폭)
+    private fun pad(col: Int, ul: Int, ur: Int, c: Int, dl: Int, dr: Int,
+                    hasUl: Boolean = true, hasUr: Boolean = true, hasDl: Boolean = true, hasDr: Boolean = true) = buildList {
+        if (hasUl) add(Panel("↖", ul, col, 0, p[3]))
+        if (hasUr) add(Panel("↗", ur, col + 2, 0, p[3]))
+        add(Panel("●", c, col + 1, 1, p[5]))
+        if (hasDl) add(Panel("↙", dl, col, 2, p[0]))
+        if (hasDr) add(Panel("↘", dr, col + 2, 2, p[0]))
     }
 
-    val SINGLE = Spec(3, -1, p1(0))
-    val HALF = Spec(4, 2, p1(-1, ul = false, dl = false) + p2(2, ur = false, dr = false))
-    val DOUBLE = Spec(6, 3, p1(0) + p2(3))
+    private fun p1(col: Int, l: Boolean = true, r: Boolean = true) = pad(col, 0x14, 0x08, 0x16, 0x1D, 0x06, l, r, l, r)
+    private fun p2(col: Int, l: Boolean = true, r: Boolean = true) = pad(col, 0x5F, 0x61, 0x5D, 0x59, 0x5B, l, r, l, r)
 
-    /** cols 칸 너비, split 칸부터는 2P 쪽(패드 사이를 조금 띄운다, -1 이면 없음). */
-    class Spec(val cols: Int, val split: Int, val panels: List<Panel>)
-
-    fun create(name: String, spec: Spec): PadLayout {
+    fun create(name: String, kind: Int): PadLayout {
+        // 하프더블은 1P 의 가운데 · 오른쪽 줄과 2P 의 왼쪽 · 가운데 줄: ● ↗↘ ↖↙ ●
+        val (cols, panels) = when (kind) {
+            SINGLE -> 3 to p1(0)
+            DOUBLE -> 6 to (p1(0) + p2(3))
+            else -> 4 to (p1(-1, l = false) + p2(2, r = false))
+        }
         val l = PadLayout(name = name)
-        val aspect = 16f / 10f            // 정사각 칸이 되도록(태블릿 가로 / 세로)
-        val gx = 0.01f; val gy = gx * aspect
-        val extra = if (spec.split >= 0) 0.02f else 0f
-        val cw = minOf((0.96f - (spec.cols - 1) * gx - extra) / spec.cols, (0.94f - 2 * gy) / 3 / aspect)
-        val ch = cw * aspect
-        val totalW = spec.cols * cw + (spec.cols - 1) * gx + extra
-        val totalH = 3 * ch + 2 * gy
-        val x0 = (1f - totalW) / 2; val y0 = (1f - totalH) / 2
-        for (pn in spec.panels) {
-            val shift = if (spec.split in 0..pn.col) extra else 0f
+        val gap = 0.015f
+        val w = (1f - gap * (cols + 1)) / cols
+        val h = (1f - gap * 4) / 3
+        for (pn in panels) {
             l.buttons += PadButton(
-                x0 + pn.col * (cw + gx) + shift, y0 + pn.row * (ch + gy), cw, ch,
+                gap + pn.col * (w + gap), gap + pn.row * (h + gap), w, h,
                 pn.label, mutableListOf(pn.key), color = pn.color,
             )
         }
-        l.buttons += PadButton(0.89f, 0.015f, 0.095f, 0.085f, "ESC", mutableListOf(0x29), color = p[7])   // 게임 일시정지 · 뒤로
         return l
     }
 }

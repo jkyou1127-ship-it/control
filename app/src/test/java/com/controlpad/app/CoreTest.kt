@@ -69,18 +69,26 @@ class CoreTest {
 
     @Test
     fun pumpPresets() {
-        val all = listOf(16, 17, 18).map { Templates.create(it, "t").buttons }
-        for (l in all) assertEquals(1, l.count { it.label == "ESC" && it.keys == listOf(0x29) })       // 일시정지 버튼 하나
-        val (single, half, dbl) = all.map { l -> l.filter { it.label != "ESC" } }
+        val (single, half, dbl) = listOf(16, 17, 18).map { Templates.create(it, "t").buttons }
         assertEquals(5, single.size); assertEquals(6, half.size); assertEquals(10, dbl.size)
         assertEquals(listOf(0x14, 0x08, 0x16, 0x1D, 0x06).sorted(), single.map { it.keys.single() }.sorted())
         assertEquals(listOf(0x16, 0x08, 0x06, 0x5F, 0x59, 0x5D).sorted(), half.map { it.keys.single() }.sorted())
         assertEquals(10, dbl.map { it.keys.single() }.toSet().size)
-        // 칸은 겹치지 않는다(ESC 버튼 포함)
-        for (l in all) for (i in l.indices) for (j in i + 1 until l.size) {
+        // 칸은 겹치지 않는다
+        for (l in listOf(single, half, dbl)) for (i in l.indices) for (j in i + 1 until l.size) {
             val a = l[i]; val b = l[j]
             assertTrue(a.x + a.w <= b.x + 1e-4f || b.x + b.w <= a.x + 1e-4f || a.y + a.h <= b.y + 1e-4f || b.y + b.h <= a.y + 1e-4f)
         }
+        fun keyAt(l: List<PadButton>, x: Float, y: Float) = l.lastOrNull { it.contains(x, y) }?.keys?.single()
+        assertEquals(0x16, keyAt(single, 0.5f, 0.5f))      // 싱글 가운데 → S
+        assertEquals(0x14, keyAt(single, 0.1f, 0.1f))      // ↖ Q
+        assertEquals(0x08, keyAt(single, 0.9f, 0.1f))      // ↗ E
+        assertEquals(0x1D, keyAt(single, 0.1f, 0.9f))      // ↙ Z
+        assertEquals(0x06, keyAt(single, 0.9f, 0.9f))      // ↘ C
+        assertEquals(0x5D, keyAt(dbl, 0.75f, 0.5f))        // 더블 2P 가운데 → 숫자패드 5
+        assertEquals(0x5F, keyAt(dbl, 0.55f, 0.1f))        // 더블 2P ↖ 7
+        assertEquals(0x5D, keyAt(half, 0.9f, 0.5f))        // 하프더블 오른쪽 끝 ● (2P 가운데)
+        assertEquals(0x16, keyAt(half, 0.1f, 0.5f))        // 하프더블 왼쪽 끝 ● (1P 가운데)
         assertTrue(Templates.names[16].contains("싱글") && Templates.names[17].contains("하프더블") && Templates.names[18].contains("더블"))
     }
 

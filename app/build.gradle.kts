@@ -11,7 +11,7 @@ android {
         applicationId = "com.controlpad.app"
         minSdk = 28
         targetSdk = 34
-        versionCode = 115
+        versionCode = 116
         versionName = "PIUR!"
     }
 
