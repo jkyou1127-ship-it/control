@@ -21,6 +21,9 @@ object Changelog {
     }
 
     val entries = listOf(
+        Entry("PIUR!", listOf(
+            "손펌프 프리셋 3개: 펌프 잇 업 싱글 · 하프더블 · 더블 — ↖ ↗ ● ↙ ↘ 패드 모양, 기본 키는 1P Q E S Z C · 2P 숫자패드 7 9 5 1 3, 오른쪽 위 ESC (새 레이아웃에서 고르고, 키는 버튼마다 바꿀 수 있음)",
+        ), build = "PIUR!"),
         Entry("TTK++", listOf(
             "실험실: '상태 줄에 날짜' 삭제",
         ), build = "TTK++"),

@@ -68,6 +68,23 @@ class CoreTest {
     }
 
     @Test
+    fun pumpPresets() {
+        val all = listOf(16, 17, 18).map { Templates.create(it, "t").buttons }
+        for (l in all) assertEquals(1, l.count { it.label == "ESC" && it.keys == listOf(0x29) })       // 일시정지 버튼 하나
+        val (single, half, dbl) = all.map { l -> l.filter { it.label != "ESC" } }
+        assertEquals(5, single.size); assertEquals(6, half.size); assertEquals(10, dbl.size)
+        assertEquals(listOf(0x14, 0x08, 0x16, 0x1D, 0x06).sorted(), single.map { it.keys.single() }.sorted())
+        assertEquals(listOf(0x16, 0x08, 0x06, 0x5F, 0x59, 0x5D).sorted(), half.map { it.keys.single() }.sorted())
+        assertEquals(10, dbl.map { it.keys.single() }.toSet().size)
+        // 칸은 겹치지 않는다(ESC 버튼 포함)
+        for (l in all) for (i in l.indices) for (j in i + 1 until l.size) {
+            val a = l[i]; val b = l[j]
+            assertTrue(a.x + a.w <= b.x + 1e-4f || b.x + b.w <= a.x + 1e-4f || a.y + a.h <= b.y + 1e-4f || b.y + b.h <= a.y + 1e-4f)
+        }
+        assertTrue(Templates.names[16].contains("싱글") && Templates.names[17].contains("하프더블") && Templates.names[18].contains("더블"))
+    }
+
+    @Test
     fun taikoDrumZones() {
         val drum = Taiko.drum(0.5f, 0.5f, 0.8f, 1f)            // 정사각 화면: 0.1~0.9
         assertEquals(4, drum.size)
@@ -218,7 +235,7 @@ class CoreTest {
         assertTrue(OffsetPresets.all.all { kotlin.math.abs(it.x) <= Link.OFFSET_MAX && kotlin.math.abs(it.y) <= Link.OFFSET_MAX && it.delay in 0..Link.DELAY_MAX })
         assertEquals("기본", OffsetPresets.all[0].name)
         // 레이아웃 프리셋 14개(빈 레이아웃 포함), 새로 넣은 5개도 버튼이 있다
-        assertEquals(16, Templates.names.size)
+        assertEquals(19, Templates.names.size)
         for (i in 9..13) assertTrue(Templates.create(i, "t").buttons.size >= 5)
         // 모바일 기능: 토글 9개 + 카드 크기 = 10개
         assertEquals(17, Mobile.toggles.size)                                 // hd12 9개 + hd13 8개 (+ 카드 크기)
