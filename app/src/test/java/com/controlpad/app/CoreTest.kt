@@ -902,3 +902,16 @@ class CoreTest {
         assertEquals("버튼 2 · 노브 1", LayoutKinds.describe(l))
     }
 }
+
+class QrLinkTest {
+    @org.junit.Test
+    fun parsesReceiverQr() {
+        val t = QrLink.parse("CPAD1;34555;192.168.0.5,10.0.0.2;MY PC")!!
+        org.junit.Assert.assertEquals(34555, t.port)
+        org.junit.Assert.assertEquals(listOf("192.168.0.5", "10.0.0.2"), t.addresses)
+        org.junit.Assert.assertEquals("MY PC", t.name)
+        org.junit.Assert.assertNull(QrLink.parse("hello"))
+        org.junit.Assert.assertNull(QrLink.parse("CPAD1;0;1.2.3.4;x"))
+        org.junit.Assert.assertNull(QrLink.parse("CPAD1;34555;;x"))
+    }
+}

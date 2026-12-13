@@ -203,12 +203,14 @@ type window struct {
 	height    int32
 	lastKeys  int
 
-	full       bool    // 전체 화면
-	normalRect rect    // 전체 화면 전의 창 자리
-	baseScale  float64 // 창 모드의 배율(DPI)
-	ox, oy     int32   // 전체 화면에서 내용을 가운데 두려고 민 만큼
-	contentH   int32   // 마지막으로 그린 내용의 높이
-	wasLive    bool    // 지난번에 태블릿이 연결돼 있었는지(알림음용)
+	full       bool     // 전체 화면
+	normalRect rect     // 전체 화면 전의 창 자리
+	baseScale  float64  // 창 모드의 배율(DPI)
+	ox, oy     int32    // 전체 화면에서 내용을 가운데 두려고 민 만큼
+	qr         [][]bool // QR 칸
+	qrFor      string   // QR 을 만든 주소들
+	contentH   int32    // 마지막으로 그린 내용의 높이
+	wasLive    bool     // 지난번에 태블릿이 연결돼 있었는지(알림음용)
 }
 
 var win *window
@@ -457,6 +459,40 @@ func (w *window) paint(dc uintptr, width int32) int32 {
 	}
 	text(dc, "포트 "+strconv.Itoa(v.Port), rect{pad + w.px(16), y + h - w.px(28), pad + inner, y + h - w.px(8)}, w.normal(12), cSub, dtSingleLine)
 	y += h + gap
+
+	// QR 연결: 앱의 설정에서 이 코드를 읽으면 주소와 포트가 채워진다
+	if len(v.Addresses) > 0 {
+		if w.qrFor != strings.Join(v.Addresses, ",")+strconv.Itoa(v.Port) {
+			w.qrFor = strings.Join(v.Addresses, ",") + strconv.Itoa(v.Port)
+			w.qr = qrMatrix(qrPayload(v.Addresses, v.Port, v.Hostname))
+		}
+		if n := int32(len(w.qr)); n > 0 {
+			cell := w.px(180) / n
+			if cell < 2 {
+				cell = 2
+			}
+			side := cell * n
+			quiet := cell * 2
+			h = side + quiet*2 + w.px(56)
+			w.card(dc, pad, y, inner, h, cLine)
+			text(dc, "QR 로 연결  ·  앱 설정 → QR 로 연결", rect{pad + w.px(16), y + w.px(12), pad + inner - w.px(16), y + w.px(32)}, w.normal(12), cSub, dtSingleLine|dtEllipsis)
+			qx, qy := pad+(inner-side-quiet*2)/2, y+w.px(40)
+			white, _, _ := pCreateSolidBrush.Call(0xFFFFFF)
+			pFillRect.Call(dc, uintptr(unsafe.Pointer(&rect{qx, qy, qx + side + quiet*2, qy + side + quiet*2})), white)
+			pDeleteObject.Call(white)
+			black, _, _ := pCreateSolidBrush.Call(0)
+			for r, row := range w.qr {
+				for c, on := range row {
+					if on {
+						x, yy := qx+quiet+int32(c)*cell, qy+quiet+int32(r)*cell
+						pFillRect.Call(dc, uintptr(unsafe.Pointer(&rect{x, yy, x + cell, yy + cell})), black)
+					}
+				}
+			}
+			pDeleteObject.Call(black)
+			y += h + gap
+		}
+	}
 
 	// 입력 보기
 	cIn := inner - w.px(32)
@@ -1046,7 +1082,10 @@ func runWindow(a *app) {
 
 	inst, _, _ := pGetModuleHandle.Call(0)
 	cursor, _, _ := pLoadCursor.Call(0, 32512) // IDC_ARROW
-	icon, _, _ := pLoadIcon.Call(0, 32512)     // IDI_APPLICATION
+	icon, _, _ := pLoadIcon.Call(inst, uintptr(unsafe.Pointer(utf16("APP"))))
+	if icon == 0 {
+		icon, _, _ = pLoadIcon.Call(0, 32512) // IDI_APPLICATION
+	}
 	cls := wndClassEx{wndProc: syscall.NewCallback(wndProc), instance: inst, cursor: cursor, icon: icon, iconSm: icon,
 		className: utf16("ControlPadReceiver")}
 	cls.size = uint32(unsafe.Sizeof(cls))

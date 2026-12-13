@@ -392,3 +392,14 @@ func TestPenFeedAndRelease(t *testing.T) {
 	nilPen.Feed(penPacket{seq: 1})
 	nilPen.ReleaseAll()
 }
+
+func TestQrPayload(t *testing.T) {
+	p := qrPayload([]string{"192.168.0.5", "fe80::1", "10.0.0.2"}, 34555, "MY;PC")
+	if p != "CPAD1;34555;192.168.0.5,10.0.0.2;MY PC" {
+		t.Fatal(p)
+	}
+	m := qrMatrix(p)
+	if len(m) < 21 || len(m) != len(m[0]) {
+		t.Fatal(len(m))
+	}
+}

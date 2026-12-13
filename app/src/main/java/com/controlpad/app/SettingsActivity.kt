@@ -23,6 +23,17 @@ import android.widget.Toast
 
 /** PC 와 연결하는 방법을 고르고 연결한다. */
 class SettingsActivity : BaseActivity() {
+    private var onScan: ((String, Int) -> Unit)? = null
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 41 && resultCode == RESULT_OK && data != null) {
+            val h = data.getStringExtra("host") ?: return
+            onScan?.invoke(h, data.getIntExtra("port", Link.DEFAULT_PORT))
+        }
+    }
+
     private lateinit var status: TextView
     private lateinit var scroll: ScrollView
     private lateinit var btBox: LinearLayout
@@ -156,7 +167,14 @@ class SettingsActivity : BaseActivity() {
                 }
             }
         })
-        udpBox.addView(note("찾지 못하면 수신 프로그램 창에 표시된 주소를 직접 입력하세요."))
+        udpBox.addView(Button(this).apply {
+            text = "QR 로 연결"
+            setOnClickListener {
+                onScan = { h, pt -> host.setText(h); port.setText(pt.toString()); saveAndTest() }
+                startActivityForResult(Intent(this@SettingsActivity, ScanActivity::class.java), 41)
+            }
+        })
+        udpBox.addView(note("수신 프로그램 창의 QR 코드를 카메라로 비추면 주소와 포트가 채워집니다. 찾지 못하면 창에 표시된 주소를 직접 입력하세요."))
         udpBox.addView(host); udpBox.addView(port)
         udpBox.addView(Button(this).apply { text = "저장하고 연결 확인"; setOnClickListener { saveAndTest() } })
         root.addView(udpBox)
